@@ -1,0 +1,26 @@
+{
+  "title": "Linear-Key Unclonable Encryption in the Commuting-Operator Model",
+  "upload_type": "publication",
+  "publication_type": "preprint",
+  "publication_date": "2026-12-31",
+  "version": "1.0.0",
+  "creators": [
+    {
+      "name": "Peng, Qian",
+      "orcid": "0009-0009-2486-2485"
+    },
+    {
+      "name": "Wu, Peiwei",
+      "orcid": "0009-0008-3096-1669"
+    }
+  ],
+  "description": "<p>We construct one-time unclonable encryption of m classical bits into n qubits for 1 ≤ m &lt; n using exactly 5n − 3 independent fair key bits. For every pair of distinct messages, the probability that both receivers identify the encrypted message after key release is at most 1/2 + (9/4) 2<sup>−(n−m−1)/24</sup>. The estimate holds for commuting measurements on an arbitrary Hilbert space, including spatial tensor-product strategies. The scheme has perfect correctness and perfect secrecy before key release.</p><p>A binary Toeplitz matrix and quadratic phases give a uniform polynomial-time construction with no rejection sampling or auxiliary frame. At rates tending to one, this reduces the quadratic key length of full Clifford encryption to the optimal linear order. The proof uses dual norms for mutual commutants and two second-moment estimates to control every power of the agreement operator. The same criterion gives a security bound for an exact field Clifford two-design.</p>",
+  "keywords": [
+    "unclonable encryption",
+    "commuting operators",
+    "information-theoretic security",
+    "unitary designs"
+  ],
+  "access_right": "open",
+  "license": "cc-by-4.0"
+}

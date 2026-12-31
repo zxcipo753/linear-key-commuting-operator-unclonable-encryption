@@ -1,0 +1,1042 @@
+\documentclass[11pt,letterpaper]{article}
+\usepackage[margin=1.06in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{xcolor}
+\definecolor{linkink}{RGB}{24,41,63}
+\usepackage[colorlinks=true,allcolors=linkink,bookmarksnumbered=true]{hyperref}
+\hypersetup{
+  pdftitle={Linear-Key Unclonable Encryption in the Commuting-Operator Model},
+  pdfauthor={Qian Peng and Peiwei Wu},
+  pdfsubject={Information-theoretic security of one-time quantum encryption of classical messages}
+}
+\raggedbottom
+\setlength{\emergencystretch}{1.5em}
+\clubpenalty=8000
+\widowpenalty=8000
+\displaywidowpenalty=8000
+\newtheorem{theorem}{Theorem}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newcommand{\E}{\mathbb E}
+\newcommand{\F}{\mathbb F}
+\newcommand{\CC}{\mathbb C}
+\newcommand{\HH}{\mathcal H}
+\newcommand{\LL}{\mathcal L}
+\newcommand{\cA}{\mathcal A}
+\newcommand{\cB}{\mathcal B}
+\newcommand{\cC}{\mathcal C}
+\newcommand{\tp}{\mathsf T}
+\newcommand{\id}{\mathrm{id}}
+\newcommand{\win}{p_{\mathrm{win}}}
+\newcommand{\ket}[1]{\lvert #1\rangle}
+\newcommand{\abs}[1]{\lvert #1\rvert}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\newcommand{\one}[1]{\mathbf{1}_{\{#1\}}}
+\DeclareMathOperator{\Tr}{Tr}
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\diag}{diag}
+\DeclareMathOperator{\coeff}{coeff}
+\DeclareMathOperator{\Swap}{Swap}
+\newcommand{\arx}[1]{\href{https://arxiv.org/abs/#1}{arXiv:#1}}
+
+\title{Linear-Key Unclonable Encryption\\in the Commuting-Operator Model}
+\author{Qian Peng\thanks{Corresponding author. Email: \href{mailto:qianpeng@student.unimelb.edu.au}{\texttt{qianpeng@student.unimelb.edu.au}}.} \and Peiwei Wu}
+\date{December 31, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We construct one-time unclonable encryption of \(m<n\) classical bits into
+\(n\) qubits using exactly \(5n-3\) independent fair key bits. For every pair
+of distinct messages, the probability that two separated receivers both
+identify the encrypted message after key release is at most
+\(1/2+(9/4)\,2^{-(n-m-1)/24}\). The bound holds for commuting measurements
+on an arbitrary Hilbert space. The scheme has perfect correctness and perfect
+secrecy before key release. It uses a binary Toeplitz matrix and quadratic
+phases, runs in uniform polynomial time and requires no rejection sampling.
+At rates tending to one, this reduces the quadratic key length of full
+Clifford encryption to the optimal linear order. The proof controls the
+key-dependent support of the two challenge states by factoring vectors over
+mutual commutants. Two second-moment estimates suffice to propagate the
+resulting bounds through every power in a resolvent expansion.
+\end{abstract}
+
+\section{Introduction}
+
+A sender encrypts one of two known messages chosen with equal probability.
+A recipient may process the ciphertext arbitrarily and distribute the
+result to two receivers. Only
+then is the entire key given to both receivers, who can no longer
+communicate. They win if both identify the sender's choice. Guessing the
+same fixed answer wins with probability \(1/2\). Unclonable
+indistinguishability (UE-IND) asks how close one can keep the optimal
+winning probability to this baseline while allowing an honest recipient
+to decrypt with certainty.
+
+Bhattacharyya, Broadbent and Culf~\cite[Theorems 1 and 2]{arbitrary}
+proved information-theoretic UE-IND for arbitrary message lengths in the
+plain model. They append \(n-m\) maximally mixed qubits to the message and
+apply a uniform \(n\)-qubit Clifford. In the spatial tensor-product model
+\(C_q\), their advantage is at most \(1/(2\sqrt{2^{n-m+1}})\). Thus the
+rate \(m/n\) can tend to one. The full projective Clifford key costs
+\(\Theta(n^2)\) bits. Indeed, the products of controlled-\(Z\) gates on
+subsets of the \(\binom n2\) pairs are projectively distinct. Conversely,
+the signed Pauli images of \(2n\) generators determine a Clifford up to a
+scalar and can be recorded in \(O(n^2)\) bits.
+
+We obtain linear keys at the same asymptotic rate and prove security
+directly in the commuting-operator model \(C_{qc}\). In this model the
+two measurement families commute across receivers on a common Hilbert
+space of arbitrary dimension. This includes \(C_q\), where the receivers
+act on separate finite-dimensional tensor factors. We make no Connes
+embedding assumption. The gain in key length comes with a weaker
+exponent in the security bound.
+
+\begin{theorem}\label{thm:main}
+For every \(1\le m<n\), there is a uniform polynomial-time encryption
+scheme with \(n\)-qubit ciphertexts and a key of exactly \(5n-3\)
+independent fair bits. Decryption is perfect and the average ciphertext
+of every message is \(I/2^n\). For every pair of distinct \(m\)-bit messages
+and every \(C_{qc}\) strategy in the single-use game,
+\begin{equation}\label{eq:main}
+ \win\le \frac12+\min\left\{\frac12,\frac94\,2^{-(n-m-1)/24}\right\}.
+\end{equation}
+Key generation uses no rejection sampling. Only the ciphertext is sent
+before key release, with no auxiliary frame or other classical information.
+\end{theorem}
+
+The estimate in~\eqref{eq:main} improves on \(\win\le1\) for
+\(n-m\ge54\). Taking \(n-m=\lceil\sqrt n\rceil\) for \(n\ge3\)
+gives rate tending to one with advantage at most \(2^{-\Omega(\sqrt n)}\).
+More generally the bound is negligible in \(n\) when \(n-m=\omega(\log n)\).
+
+\paragraph{Key length.}
+The linear order is optimal at these rates. In any perfectly correct,
+perfectly secret scheme with classical key probabilities \(\mu_k\), let
+\(\rho_{kx}\) be the encrypted states and \(\bar\rho\) their common average
+over the key. Fix \(k\) and let \(D_x\) be the effects of its decoder.
+Since \(\bar\rho\ge\mu_k\rho_{kx}\), correctness gives
+\[
+ 1=\sum_x\Tr(D_x\bar\rho)\ge
+ \mu_k\sum_x\Tr(D_x\rho_{kx})=2^m\mu_k .
+\]
+Thus every key has probability at most \(2^{-m}\), so at least \(m\) fair
+bits are necessary for fixed-length sampling. This argument leaves the
+optimal leading constant open.
+
+\paragraph{Earlier work.}
+Broadbent and Lord~\cite[Theorem 21 and Corollary 18]{broadbent}
+introduced unclonable encryption and distinguished recovery of a random
+message from distinguishing a chosen pair. For Wiesner conjugate coding
+with a one-time pad their joint recovery bound is
+\(\cos^{2\ell}(\pi/8)\) for \(\ell\) BB84 qubits, including the single-bit
+case. Their constant-length indistinguishability result for the
+pseudorandom-function scheme assumes a quantum oracle and no shared
+entanglement. Ananth, Kaleoglu, Li, Liu and Zhandry~\cite{feasibility}
+established one-time UE-IND in the quantum random oracle model.
+In the same model they obtained public-key UE-IND assuming
+post-quantum public-key encryption.
+
+In the plain model,
+Ananth, Ragavan and Sahai~\cite{pauli} obtained exponentially small
+advantage for a single bit using Pauli eigenstates, and Ragavan~\cite{ragavan}
+developed efficient Pauli-eigenstate single-bit information-theoretic security
+in \(C_q\) alongside multi-bit constructions under pseudorandom function-like
+state assumptions; Botteron~\cite{botteron} proved insecurity of the
+anticommuting candidate for unclonable encryption. Coladangelo, Liu
+and Xie~\cite[Corollary 1.2]{bbstates} proved one-bit UE-IND in \(C_q\)
+with a \(2n\)-bit key, \(n\) BB84 qubits and one classical ciphertext bit
+via a simultaneous Goldreich--Levin reduction.
+
+\paragraph{Why the support matters.}
+For a fixed pair, the two encrypted states together occupy a subspace of
+dimension \(2^{n-m+1}\). For one bit this is the whole space. For two
+bits it is already only half the space. The full Clifford group permits
+a reduction to a smaller one-bit problem by group invariance
+\cite[Theorem 1]{arbitrary}. A short family of unitaries need not have
+this invariance. We retain the projection onto the joint support and
+estimate its action using two second moments. One controls the error
+on a ball of a dual norm and the other controls the residual outside
+that ball. The estimates apply both to the elementary scheme of
+Section~\ref{sec:binary} and to the exact field Clifford two-design
+of Appendix~\ref{sec:field}.
+
+\section{A criterion in terms of two moments}\label{sec:criterion}
+
+Put \(s=n-m\), \(N=2^n\), \(r=2^s\) and \(d=2r\). Suppose that
+\(\rho_{kx}=Q_{kx}/r\), where for each key \(k\) the \(Q_{kx}\) are
+mutually orthogonal projections of rank \(r\). Fix two distinct messages
+\(x_0,x_1\). Transposition is in the computational basis. Define
+\begin{equation}\label{eq:pair}
+\begin{aligned}
+ E_k&=Q_{kx_0}+Q_{kx_1}, & D_k&=Q_{kx_0}-Q_{kx_1},\\
+ P_k&=(N/d)E_k^\tp, & A_k&=(N/d)D_k^\tp,\qquad F_k=P_k-I .
+\end{aligned}
+\end{equation}
+Here \(P_k\) is a scaled projection. The transpose will identify the
+input of the splitting operation with a reference register.
+All expectations use the actual probabilities \(\mu_k\) of the finite
+key space. All ciphertext indices run over \(N\) values.
+
+\begin{theorem}[Moment criterion]\label{thm:criterion}
+Assume \(\E P_k=I\), \(\E A_k=0\), and let \(0<\beta\le1\). For both
+\(G_k=F_k\) and \(G_k=A_k\), suppose that every complex array \(z\) satisfies
+\begin{equation}\label{eq:scalar}
+ \E\left|\sum_{i,j}(G_k)_{ij}z_{ij}\right|^2
+       \le\beta\sum_{i,j}|z_{ij}|^2 .
+\end{equation}
+For any bounded maps \(X_i\colon\LL\to\HH\) between Hilbert spaces, put
+\(L=\sum_i X_iX_i^*\) and \(V=\sum_i X_i^*X_i\). Suppose also that
+\begin{equation}\label{eq:ordered}
+ \sum_{i,j,a,b}\E[(F_k)_{ij}(F_k)_{ba}]\,X_i^* X_a X_b^* X_j
+ \ \le\ \beta\big(\norm V^2+\norm L\norm V\big)I_{\LL}.
+\end{equation}
+Then the joint success probability for this pair in \(C_{qc}\) satisfies
+\begin{equation}\label{eq:criterion}
+  \win-\tfrac12\le\min\{\tfrac12,\tfrac94\,\beta^{1/24}\}.
+\end{equation}
+\end{theorem}
+
+The order \(ij,ba\) in~\eqref{eq:ordered} arises when the same support
+acts on both sides of a quadratic form. We first check the criterion for
+the binary construction. Sections~\ref{sec:game}--\ref{sec:propagation}
+then prove the criterion. In Appendix~\ref{sec:field} the two-design
+identity gives a second application with \(\beta=1/r\).
+
+\section{Encryption with binary polynomial phases}\label{sec:binary}
+
+Write \(y\in\F_2^n\) in blocks of lengths \(m,s\) and associate to it
+\(Y(t)=\sum_{i=0}^{n-1} y_i t^i\). The key consists of independent uniform
+choices of an \(m\times s\) binary Toeplitz matrix \(M\), a vector
+\(a\in\F_2^n\) and a vector \(c\in\F_2^{3n-2}\). Define
+\[
+ \epsilon_y=(-1)^{a\cdot y+c\cdot\coeff(Y^3)} .
+\]
+The cube is formed in the polynomial ring \(\F_2[t]\), with coefficients
+in degrees \(0,\ldots,3n-3\) and no modular reduction. To encrypt \(x\),
+sample a private uniform \(z\in\F_2^s\) and output
+\begin{equation}\label{eq:encrypt}
+  \diag(\epsilon_y)\,H^{\otimes n}\ket{x+Mz,z},
+\end{equation}
+where \(H\) is the one-qubit Hadamard. Undoing the phases and Hadamards,
+measuring \((w,z)\) and returning \(w+Mz\) recovers \(x\). For fixed \(M\)
+the input strings partition the computational basis into blocks of size
+\(r\), giving the rank-\(r\) description of the ciphertext.
+
+There are \(m+s-1=n-1\) diagonals in \(M\), so the key uses
+\((n-1)+n+(3n-2)=5n-3\) fair bits. The \(s\) coins for \(z\) are local
+encryption randomness. In characteristic two,
+\(Y^3=\sum_{i,j}y_i y_j t^{2i+j}\), so the phases require only \(Z\) and
+controlled-\(Z\) gates. The indexed sums and matrix product give a uniform
+implementation using \(O(n^2)\) bit operations and Clifford gates.
+
+\paragraph{Pair characters.}
+For \(y\ne y'\), the product \(\epsilon_y\epsilon_{y'}\) has zero mean.
+These products are orthogonal in the key average for distinct unordered
+pairs. Indeed, averaging over \(a\) forces the two pairs to have the same
+nonzero difference. Let \(J\) denote its polynomial, and \(Y,Z\) the
+polynomials of one endpoint from each pair. Then
+\[
+ Y^3+(Y+J)^3+Z^3+(Z+J)^3=J(Y+Z)(Y+Z+J).
+\]
+Since \(\F_2[t]\) is an integral domain, the right side vanishes only
+for identical unordered pairs. Otherwise averaging over \(c\) gives zero.
+
+\paragraph{Entry variances.}
+For \(y+y'=(u,v)\), summing the Walsh characters over \(z\) gives
+\begin{equation}\label{eq:walsh}
+ \frac Nr(Q_{kx}^\tp)_{yy'}
+   =\epsilon_y\epsilon_{y'}(-1)^{u\cdot x}\one{M^\tp u=v}.
+\end{equation}
+In particular \(\E\rho_{kx}=I/N\) for every \(x\).
+For nonzero \(u\), the \(s\) coordinates of \(M^\tp u\) are independent
+linear forms in the diagonal bits. In a suitable order their coefficient
+vectors are successive shifts of \(u\) with distinct first nonzero
+positions. Thus \(M^\tp u\) is uniform. When \(u=0\) and \(v\ne0\) the
+indicator vanishes.
+
+Both \(F_k\) and \(A_k\) are real symmetric with zero diagonal. Off the
+diagonal, replace the message character in~\eqref{eq:walsh} by the
+half-sum or half-difference of the two characters, respectively. For
+either matrix, different unordered pairs are uncorrelated and each entry
+has variance at most \(1/r\). Since
+\(\abs{z_{ij}+z_{ji}}^2\le2(\abs{z_{ij}}^2+\abs{z_{ji}}^2)\),
+this proves~\eqref{eq:scalar} with \(\beta=2/r\).
+
+\paragraph{Ordered products.}
+Write \(i=(i_1,i_2)\) and \(\Delta=x_0+x_1\).
+The variance of \((F_k)_{ij}\) is \(1/r\) on
+\[
+ \mathcal I=\{(i,j): i_1\ne j_1,\quad i_1\cdot\Delta=j_1\cdot\Delta\}
+\]
+and is zero elsewhere. Real symmetry makes both orderings of an
+unordered pair contribute. Consequently \(r\) times the left side
+of~\eqref{eq:ordered} equals
+\begin{equation}\label{eq:twoorders}
+ \sum_{(i,j)\in\mathcal I} X_i^*X_i X_j^*X_j
+   +\sum_{(i,j)\in\mathcal I} X_i^*X_j X_i^*X_j .
+\end{equation}
+Set \(V_u=\sum_{i_1=u}X_i^*X_i\) and
+\(V'_h=\sum_{u\cdot\Delta=h}V_u\). The first sum is
+\(\sum_{h=0}^1(V'_h)^2-\sum_u V_u^2\le\norm V V\), since
+\(0\le V'_h\le V\) and \(\sum_h V'_h=V\).
+In the second sum, pair the two orders and use
+\(D^2+(D^*)^2\le D^*D+DD^*\) with \(D=X_i^*X_j\). The result is at most
+\[
+ \sum_{i,j} X_j^*X_i X_i^*X_j=\sum_j X_j^*L X_j\le\norm L V .
+\]
+This proves~\eqref{eq:ordered} with coefficient \(1/r\), without any
+joint independence assumption on Toeplitz indicators. Since \(r\ge2\),
+Theorem~\ref{thm:criterion} applies with \(2/r\) and gives
+Theorem~\ref{thm:main}.
+
+\section{From joint success to operator products}\label{sec:game}
+
+\subsection{The two receivers}
+
+The spatial game is the cloning-distinguishing game
+of~\cite[Definition 9]{arbitrary}. Choose the bit \(b\) uniformly and
+the key independently, and give \(\rho_{kx_b}\) to the splitter. The pair
+is known in advance. In the commuting model the two binary measurements
+after key release have effects
+\[
+ (I+(-1)^b B_k)/2,\qquad (I+(-1)^b C_k)/2
+\]
+for outcome \(b\), where \(B_k,C_k\) are self-adjoint contractions on
+\(\HH\) and \([B_k,C_l]=0\) for all \(k,l\). Choices of the same receiver
+need not commute. We use the mutual commutants
+\(\cB=\{B_k\}_k''\) and \(\cC=\cB'\), which contain the respective
+families.
+
+The splitting operation, including any initial side information, is
+fixed before the key is disclosed. In the Heisenberg picture it is a
+unital completely positive map \(\Phi\colon\cA\to M_N\), where
+\(\cA\subseteq B(\HH)\) is the unital \(C^*\)-algebra generated by the
+measurements. With
+\(\Omega=N^{-1/2}\sum_i\ket{i,i}\), the state
+\(\omega=\ip{\Omega}{(\id\otimes\Phi)(\,\cdot\,)\Omega}\) satisfies
+\[
+ \omega(Z\otimes D)=N^{-1}\Tr(Z^\tp\Phi(D)).
+\]
+In particular \(N\omega(\rho^\tp\otimes D)=\Tr(\rho\Phi(D))\).
+The operator inequalities below hold on \(\CC^N\otimes\HH\), hence in
+\(M_N(\cA)\) and under every state on this algebra. They require no
+condition on the marginal of \(\omega\). Conditioning on a random prior
+choice of the pair also allows side information retained from that choice.
+
+Define the self-adjoint operators
+\begin{equation}\label{eq:STK}
+ S=\E[A_k\otimes B_k],\quad T=\E[A_k\otimes C_k],\quad
+ K=\E[P_k\otimes B_k C_k],\quad R=I-K .
+\end{equation}
+They satisfy \(\norm S,\norm T,\norm K\le1\) by
+\(-P_k\le A_k\le P_k\), \(\E P_k=I\) and cross-commutation. Expanding
+the joint effects and averaging over \(b\) gives
+\begin{equation}\label{eq:game}
+ \win=\tfrac14\omega(I+S+T+K),\qquad
+ \win-\tfrac12=\tfrac14\omega(S+T-R).
+\end{equation}
+We also have
+\begin{equation}\label{eq:order}
+ -R\le S-T\le R .
+\end{equation}
+Indeed \(R\pm(S-T)\) equals the expectation of
+\[
+ \frac Nd\sum_{b=0}^1 Q_{kx_b}^\tp\otimes
+ (I\pm(-1)^bB_k)(I\mp(-1)^b C_k),
+\]
+a sum of positive terms.
+
+\subsection{Which products must be bounded?}
+
+The conditional overlap and power series arguments of
+\cite[Sections 4.2--4.3]{pauli} and \cite[Appendix A]{arbitrary}
+motivate a bound on \(SK^jT\). When \(m=1\), \(P_k=I\). In any term
+of \(SK^jT\) all \(C\)'s can be moved past \(S\) to the far left and
+all \(B\)'s past \(T\) to the far right, preserving their order within
+each family. This gives \(\norm{SK^jT}\le\norm{ST}\). For larger \(m\)
+the same operation at \(j=1\) leaves
+\[
+ SKT=\frac Nd\,\E (I\otimes C_k)S(E_k^\tp\otimes I)T(I\otimes B_k).
+\]
+The intervening projection need not commute with either endpoint and
+\(N/d=2^{m-1}\).
+
+Even the order relation~\eqref{eq:order} together with \(ST=0\) is
+insufficient. On \(\CC^2\) take the coordinate projections \(P_0,P_1\)
+and the Pauli matrices \(X,Z\). Set
+\[
+ S=\tfrac25P_0,\qquad T=\tfrac25P_1,\qquad K=\tfrac12I+\tfrac3{10}X .
+\]
+Then \(R\pm(S-T)=I/2-3X/10\pm2Z/5\) have eigenvalues \(0,1\), and
+\(I+K\pm(S+T)\ge0\). Yet \(\norm{SKT}=6/125\) and the top eigenvalue
+of \((I+S+T+K)/4\) is \(11/20\). This example concerns the abstract
+inequalities alone. To obtain a bound for the game we use the common
+support in~\eqref{eq:pair}.
+
+\begin{proposition}\label{prop:powers}
+Under the hypotheses of Theorem~\ref{thm:criterion}, for every integer
+\(j\ge0\),
+\begin{equation}\label{eq:powers}
+ \norm{SK^jT}\le \min\{1,\ \beta+200j\beta^{1/8}\}.
+\end{equation}
+\end{proposition}
+
+We prove Proposition~\ref{prop:powers} in Section~\ref{sec:propagation}.
+First we show why linear growth in \(j\) suffices. The following block
+argument is also related to the agreement filter in
+\cite[Section 7]{bbstates}.
+
+\begin{proof}[Proof of Theorem~\ref{thm:criterion} assuming Proposition~\ref{prop:powers}]
+For \(a>0\) let \(H_a=(R+aI)^{-1}\), \(U=S+T\) and \(D=S-T\).
+By~\eqref{eq:order},
+\[
+ \begin{pmatrix}R&D\\D&R+aI\end{pmatrix}\ge0,
+\]
+since at \(a=0\) the matrix is unitarily equivalent to
+\(\diag(R+D,R-D)\). The Schur complement gives \(DH_aD\le R\).
+Expanding \((U-H_a^{-1})H_a(U-H_a^{-1})\ge0\) gives
+\(UH_aU\ge2U-(R+aI)\). Subtraction yields
+\[
+ 2(U-R)-aI\le 2(SH_aT+TH_aS)\le4\norm{SH_aT}I .
+\]
+This needs neither an inverse for \(R\) nor an eigenvector at the top of
+the spectrum. Write \(\eta=\beta^{1/8}\). Since \(\norm K\le1\), the
+Neumann series converges in norm and~\eqref{eq:powers} gives
+\[
+ \norm{SH_aT}\le\sum_{j\ge0}
+ \frac{\beta+200j\eta}{(1+a)^{j+1}}
+ =\frac{\beta}{a}+\frac{200\eta}{a^2}.
+\]
+By~\eqref{eq:game}, \(\win-1/2\le a/8+\beta/(2a)+100\eta/a^2\).
+For \(a=12\eta^{1/3}\) this is at most
+\((12/8+1/24+100/144)\eta^{1/3}\le(9/4)\beta^{1/24}\).
+The other bound follows from \(\win\le1\).
+\end{proof}
+
+\section{Dual norms for two commuting algebras}\label{sec:duality}
+
+We need to measure two features of a vector separately. An endpoint
+such as \(S\) has small block rows in one algebra, whereas \(T\) has the
+corresponding property in the other. The Hilbert norm alone loses this
+distinction. We use factorization costs that remember the algebra and
+are dual under the Hilbert space pairing. Inner products are linear in
+the second variable.
+
+For \(p=(p_i)\in\HH^N=\CC^N\otimes\HH\) set
+\begin{equation}\label{eq:b}
+ b(p)=\inf\left\{\norm\xi:\ p_i=X_i\xi,\quad
+ X_i\in M_{1,\ell}(\cB),\quad \xi\in\HH^\ell,\quad
+ \sum_i X_iX_i^*\le I\right\},
+\end{equation}
+where \(\ell\) ranges over positive integers. Define \(c(p)\) using
+\(\cC\) in place of \(\cB\). The constraint is on the row formed by
+concatenating the \(X_i\).
+
+\begin{lemma}\label{lem:dual}
+The infima are attained, and \(b,c\) are norms satisfying
+\begin{equation}\label{eq:dual}
+ b(p)=\sup_{c(q)\le1}\abs{\ip qp},\qquad
+ c(q)=\sup_{b(p)\le1}\abs{\ip qp}.
+\end{equation}
+Each norm lies between \(\norm p/\sqrt N\) and \(\sqrt N\norm p\).
+A common contraction from \(\cB\) acting on every coordinate contracts
+\(b\), and the analogous assertion holds for \(\cC\) and \(c\).
+\end{lemma}
+
+\begin{proof}
+The lower comparison follows from \(\norm{X_i}\le1\), and the upper
+one uses coordinate extraction rows scaled by \(1/\sqrt N\). The
+contraction property follows by left multiplication of each row.
+Suppose \(p_i=X_i\xi\) and \(q_i=Y_i\zeta\) satisfy the respective row
+constraints. The matrix \(\sum_i Y_i^*X_i\) is a contraction. Indeed
+its \((a,b)\) block is \(\sum_i X_{ib}Y_{ia}^*\) by commutation.
+The map \((\xi_b)_b\mapsto(Y_{ia}^*\xi_b)_{a,i,b}\) contracts by the
+\(Y\) constraint. For each \(a\), summing over \(i,b\) against
+\(X_{ib}\) contracts by the \(X\) constraint. This proves
+\(\abs{\ip qp}\le b(p)c(q)\).
+
+For the converse, put
+\[
+ t^2=\sup\left\{\ip p{Gp}:G\in M_N(\cC),\quad G\ge0,\quad
+                                    \sum_iG_{ii}\le I\right\}.
+\]
+Factoring \(G=YY^*\) by its positive square root gives
+\(\ip p{Gp}=\norm{Y^*p}^2\). The rows of \(Y\) meet the constraint for
+\(c\), so \(t\le\sup_{c(q)\le1}\abs{\ip qp}\le b(p)\).
+We construct a representation of \(p\) of cost at most \(t\).
+
+There is a positive functional \(\sigma\) on \(\cC\) with
+\(\sigma(I)=t^2\) such that
+\begin{equation}\label{eq:dominate}
+ \ip p{Gp}\le\sigma\left(\sum_iG_{ii}\right)
+ \qquad(G\in M_N(\cC)_+).
+\end{equation}
+To see this, the positive functionals of this mass form a weak-star
+compact convex set. If a finite family of inequalities were infeasible,
+the compact convex set of their slack vectors would be disjoint from
+the positive orthant. Strict separation yields nonnegative coefficients
+for which the supremum of the combined slack is negative. For the
+corresponding positive combination \(G\), the supremum of the right
+side of~\eqref{eq:dominate} equals \(t^2\norm{\sum_i G_{ii}}\), by
+vector states. Scaling in the definition of \(t\) makes this at least
+the left side. If the diagonal sum is zero, positivity gives \(G=0\).
+This contradiction and compactness prove~\eqref{eq:dominate}.
+
+Assume \(p\ne0\). Complete \(\cC\) modulo the null space of
+\(\sigma(z^*z)^{1/2}\) to a Hilbert space \(\mathcal G\), with cyclic
+vector \(\xi_0=[I]\) and left multiplication representation \(\pi\).
+The representation is bounded since \(z^*a^*az\le\norm a^2 z^*z\).
+Taking \(G_{ij}=z_i^*z_j\) in~\eqref{eq:dominate} gives
+\[
+ \left\|\sum_i z_i p_i\right\|^2\le\sum_i\sigma(z_i^*z_i).
+\]
+Thus \(U_i[z]=zp_i\) define a row contraction
+\([U_1\ \cdots\ U_N]\colon\mathcal G^N\to\HH\) intertwining the actions
+of \(\cC\). Now stack the same operators into a column
+\(U\colon\mathcal G\to\HH^N\). Each block \(U_iU_j^*\) of \(UU^*\)
+belongs to \(\cC'=\cB\) by intertwining. In the polar factorization
+\(U=(UU^*)^{1/2}V_0\), we have \(\norm{V_0}\le1\). The rows \(X_i\)
+of \((UU^*)^{1/2}\in M_N(\cB)\) satisfy
+\[
+ \sum_i X_iX_i^*=\sum_i U_iU_i^*\le I,\qquad
+ p_i=X_i V_0\xi_0,\qquad \norm{V_0\xi_0}\le t.
+\]
+This proves attainment and the first equality of~\eqref{eq:dual}.
+The zero case is immediate. Interchanging the algebras gives the
+second equality. The supremum formulas and the lower comparisons
+show that both costs are norms.
+\end{proof}
+
+\begin{lemma}[Endpoint estimates]\label{lem:endpoints}
+Let \(G_k\) satisfy~\eqref{eq:scalar}, let \(D'_k\) be arbitrary
+contractions on \(\HH\), and write \(U=\E[G_k\otimes D'_k]\).
+If \(D'_k\in\cB\) for all \(k\), then
+\begin{equation}\label{eq:endpoints}
+ b(Uv)\le\sqrt\beta\,\norm v,\qquad
+ \norm{Uv}\le\sqrt\beta\,c(v).
+\end{equation}
+For \(D'_k\in\cC\) the roles of \(b,c\) are interchanged.
+In particular \(b(Sv),c(Tv)\le\sqrt\beta\,\norm v\) and
+\(\norm{ST}\le\beta\).
+\end{lemma}
+
+\begin{proof}
+The scalar bound extends to vector coefficients by expansion in an
+orthonormal basis of their finite span. Taking the adjoint of the
+coefficient map into the weighted key space \(L^2(\mu)\), with conjugated
+coefficients, gives
+\[
+ \sum_{i,j}\norm{U_{ij}w}^2
+ =\sum_{i,j}\left\|\E (G_k)_{ij}D'_kw\right\|^2
+ \le\beta\,\E\norm{D'_kw}^2\le\beta\norm w^2.
+\]
+The same holds with \(U_{ij}^*\) in place of \(U_{ij}\).
+Hence both \(\sum_{i,j}U_{ij}^*U_{ij}\) and
+\(\sum_{i,j}U_{ij}U_{ij}^*\) are bounded by \(\beta I\).
+The rows of \(U/\sqrt\beta\) and \(U^*/\sqrt\beta\) therefore qualify
+in~\eqref{eq:b}. The first bound follows, and testing \(v\) against
+\(U^*w\) for unit \(w\) gives the second by~\eqref{eq:dual}.
+Use \(G_k=A_k\) at the two endpoints to conclude.
+\end{proof}
+
+\section{The action of the support projection}\label{sec:support}
+
+Let \(W_k=P_k^{1/2}=\sqrt{N/d}\,E_k^\tp\). We suppress identity
+operators on unused tensor factors. With columns indexed by keys, set
+\[
+ J=(\sqrt{\mu_k}\,W_k\otimes I)_k,\quad
+ W_B=(\sqrt{\mu_k}\,W_k\otimes B_k)_k,\quad
+ W_C=(\sqrt{\mu_k}\,W_k\otimes C_k)_k .
+\]
+Thus \(J\) is an isometry, \(W_B,W_C\) are contractions and
+\(K=W_C^*W_B=W_B^*W_C\). Using one square root on each side is
+important because
+\begin{equation}\label{eq:column}
+ \E\norm{W_kp}^2=\norm p^2,\qquad
+ \E\norm{P_kp}^2=(N/d)\norm p^2 .
+\end{equation}
+
+\subsection{Two estimates on the transformed rows}
+
+Given \(X_i\colon\LL\to\HH\), use \(L,V\) as in
+Theorem~\ref{thm:criterion} and set
+\[
+ Z_{ki}=\sum_j(W_k)_{ij}X_j,\qquad
+ L_k=\sum_i Z_{ki}Z_{ki}^*=\sum_{a,b}(P_k)_{ba}X_aX_b^* .
+\]
+We have \(\E L_k=L\) and
+\begin{align}
+ \E(L_k-L)^2&\le\beta\norm V L,\label{eq:variance}\\
+ \E\sum_i Z_{ki}^* L_k Z_{ki}
+ &\le \big(\norm L\norm V+\beta(\norm V^2+\norm L\norm V)\big)I_{\LL}.
+ \label{eq:mixed}
+\end{align}
+Indeed, apply~\eqref{eq:scalar} with vector coefficients \(X_aX_b^*w\)
+to \((L_k-L)w\). The resulting sum is bounded by the quadratic form of
+\(\beta\sum_b X_b V X_b^*\le\beta\norm V L\). For~\eqref{eq:mixed} the
+left side is
+\[
+ \sum_{i,j,a,b}\E[(P_k)_{ij}(P_k)_{ba}]\,X_i^*X_aX_b^*X_j .
+\]
+Expanding \(P_k=I+F_k\) gives the constant term
+\(\sum_i X_i^* L X_i\le\norm L V\), two zero linear terms and
+precisely~\eqref{eq:ordered}.
+
+The distinction between the two estimates can be seen on a second
+copy of \(\CC^N\). Put \(\Pi_k=E_k\) on this copy. Although
+\(\E\Pi_k=(d/N)I\), the maximally entangled vector satisfies
+\[
+ \ip{\Omega}{\E[P_k\otimes\Pi_k]\Omega}
+       =d^{-1}\E\Tr(E_k^2)=1 .
+\]
+A small mean projection can therefore retain all the mass of a weighted
+column. We will use~\eqref{eq:variance} on a vector of controlled dual
+norm, and~\eqref{eq:mixed} on the remainder.
+
+\subsection{Approximation in the column norm}
+
+\begin{lemma}\label{lem:column}
+Set \(\eta=\beta^{1/8}\). For every \(p\) there are vectors \(g_k\) with
+\begin{equation}\label{eq:truncate}
+ \begin{aligned}
+ b(g_k)&\le(1+\eta)b(p)+6\eta\norm p \qquad\text{for every } k,\\
+ \big(\E\norm{W_kp-g_k}^2\big)^{1/2}&\le4\eta\norm p .
+ \end{aligned}
+\end{equation}
+The same statement holds with \(c\) in place of \(b\).
+\end{lemma}
+
+\begin{proof}
+By homogeneity take \(\norm p=1\). Project \(p\) in the Hilbert metric
+onto the closed convex ball \(c\le\eta^{-2}\), calling the projection
+\(p_0\) and the residual \(p_1=p-p_0\). The projection inequality and
+duality give
+\[
+ \eta^{-2} b(p_1)
+ =\sup_{c(v)\le\eta^{-2}}\operatorname{Re}\ip{p_1}v
+ =\operatorname{Re}\ip{p_1}{p_0}.
+\]
+This real part is nonnegative, so \(\norm{p_0},\norm{p_1}\le1\). Hence
+\begin{equation}\label{eq:split}
+ c(p_0)\le\eta^{-2},\qquad b(p_1)\le\eta^2,\qquad
+ b(p_0)\le b(p)+\eta^2 .
+\end{equation}
+
+For either piece \(w_i=X_i\xi\) we can control \(V\) by changing the
+factorization. For \(\alpha>0\), replace
+\[
+ X_i\longmapsto X_i(I+\alpha^2V)^{-1/2},\qquad
+ \xi\longmapsto (I+\alpha^2V)^{1/2}\xi .
+\]
+Functional calculus keeps the entries in the same algebra. This decreases
+\(L\) in operator order, bounds the new \(V\) by \(\alpha^{-2}I\), and
+increases the squared cost by
+\(\alpha^2\ip\xi{V\xi}=\alpha^2\norm w^2\).
+
+\smallskip\noindent
+\emph{The projected vector.}
+Apply this change with \(\alpha=\eta\) to a minimizing representation of
+\(p_0\) for \(b\). By~\eqref{eq:split} the new rows satisfy
+\(L\le I\), \(\norm V\le\eta^{-2}\) and
+\(\norm\xi\le b(p)+2\eta\). Let \(\Pi_k\in\cB\) be the spectral
+projection of \(L_k-L\) for \((\eta,\infty)\). From~\eqref{eq:variance},
+\[
+ \norm{\E\Pi_k}\le\eta^{-2}\norm{\E(L_k-L)^2}
+       \le\beta\eta^{-4}.
+\]
+On the complementary subspace the compression of \(L_k\) is at most
+\((1+\eta)I\). The compressed rows \((I-\Pi_k)Z_{ki}\) thus represent
+\(g_{0k}=(I\otimes(I-\Pi_k))W_kp_0\) with
+\(b(g_{0k})\le\sqrt{1+\eta}\,(b(p)+2\eta)\).
+For the discarded part,
+\begin{align}
+ \E\norm{W_kp_0-g_{0k}}^2
+ &=\ip{p_0}{(I\otimes\E\Pi_k+\E[F_k\otimes\Pi_k])p_0}\notag\\
+ &\le\beta\eta^{-4}+\sqrt\beta\,c(p_0)\le2\eta^2 .
+ \label{eq:projerror}
+\end{align}
+The equality uses \(W_k^*W_k=P_k\) on the first factor. The centered
+term is bounded by Lemma~\ref{lem:endpoints} with \(D'_k=\Pi_k\).
+This is the point of projecting onto the ball of the dual norm. The
+spectral projection may depend on the entire key.
+
+\smallskip\noindent
+\emph{The residual.}
+In a minimizing representation of \(p_1\) for \(b\), multiply the rows
+by \(\eta^2\) and the representing vector by \(\eta^{-2}\).
+By~\eqref{eq:split} the latter now has norm at most one. Applying the
+change of factorization with \(\alpha=1\) gives
+\(L\le\eta^4 I\), \(\norm V\le1\), \(\norm\xi\le\sqrt2\).
+For these rows take \(\Pi_k\) to be the spectral projection of \(L_k\)
+for \((\eta^2,\infty)\). The same compression gives
+\(g_{1k}=(I\otimes(I-\Pi_k))W_kp_1\) with
+\(b(g_{1k})\le\sqrt2\,\eta\). Now \(\Pi_k\le\eta^{-2}L_k\), so
+\eqref{eq:mixed} gives
+\begin{align}
+ \E\norm{W_kp_1-g_{1k}}^2
+ &=\E\sum_i\norm{\Pi_k Z_{ki}\xi}^2\notag\\
+ &\le2\eta^{-2}\big(\eta^4+\beta(1+\eta^4)\big)\le6\eta^2 .
+ \label{eq:reserror}
+\end{align}
+Set \(g_k=g_{0k}+g_{1k}\). The two cost bounds imply the first line
+of~\eqref{eq:truncate} because \(\eta\le1\). The triangle inequality in
+the weighted column space gives the second by
+\(\sqrt2+\sqrt6<4\). Interchange the algebras for the assertion about \(c\).
+\end{proof}
+
+\section{Propagation through the powers of the agreement operator}
+\label{sec:propagation}
+
+We must retain a single approximating vector after each application of
+\(K\), independently of the vector against which the next power is
+tested. Duality allows this choice after averaging over keys.
+
+\begin{proof}[Proof of Proposition~\ref{prop:powers}]
+For arbitrary \(p,q\), write
+\[
+ \ip q{Kp}=\E\ip{(I\otimes C_k)W_kq}{(I\otimes B_k)W_kp}.
+\]
+Use Lemma~\ref{lem:column} for \(p\) in \(b\) and \(q\) in \(c\).
+Each contraction preserves its own cost bound. Replacing both columns
+by their approximations changes the form by at most
+\((8\eta+16\eta^2)\norm p\norm q\). Indeed, the two terms with one
+error each cost at most \(4\eta\norm p\norm q\) by~\eqref{eq:column},
+and the term with two errors costs at most \(16\eta^2\norm p\norm q\).
+Pairing the approximations by~\eqref{eq:dual} gives
+\begin{align*}
+ \abs{\ip q{Kp}}
+ &\le\big((1+\eta)b(p)+6\eta\norm p\big)
+       \big((1+\eta)c(q)+6\eta\norm q\big)\\
+ &\hspace{2em}+(8\eta+16\eta^2)\norm p\norm q\\
+ &\le\big((1+3\eta)b(p)+12\eta\norm p\big)c(q)
+       +\big(12\eta b(p)+60\eta\norm p\big)\norm q .
+\end{align*}
+The last line is the support function of the sum of a \(b\)-ball and a
+Hilbert ball with the indicated radii. Each ball is weakly compact by
+norm equivalence and reflexivity. Their sum is therefore closed and
+convex. Separation gives a decomposition independent of \(q\),
+\begin{equation}\label{eq:iterate}
+ Kp=u+e,\qquad
+ \begin{aligned}
+ b(u)&\le(1+3\eta)b(p)+12\eta\norm p,\\
+ \norm e&\le12\eta b(p)+60\eta\norm p .
+ \end{aligned}
+\end{equation}
+
+If \(200j\eta>1\), contractivity suffices. Otherwise let \(v_0=Sv\)
+for unit \(v\), and at step \(i\) retain the vector \(v_{i+1}=u\) from
+\eqref{eq:iterate} with \(p=v_i\). While \(b(v_i),\norm{v_i}\le2\),
+the increase in \(b\) is at most \(30\eta\) and the discarded vector
+has norm at most \(144\eta\). Lemma~\ref{lem:endpoints} starts the
+induction, and \(\norm K\le1\) gives for \(0\le i\le j\)
+\[
+ b(v_i)\le\sqrt\beta+30i\eta,\qquad
+ \norm{K^iSv-v_i}\le144i\eta,\qquad
+ \norm{v_i}\le1+144i\eta .
+\]
+The bounds on the two norms stay below two since \(j\eta\le1/200\),
+closing the induction. Pairing with \(Tw\) for unit \(w\) gives
+\[
+ \abs{\ip{Tw}{K^jSv}}\le
+ \sqrt\beta\big(\sqrt\beta+30j\eta\big)+144j\eta
+ \le\beta+200j\eta .
+\]
+Taking adjoints proves~\eqref{eq:powers} and completes the proof of
+the moment criterion.
+\end{proof}
+
+\appendix
+\section{The field Clifford two-design}\label{sec:field}
+
+The same criterion gives a security bound for the standard small
+Clifford ensemble based on \(\mathrm{SL}_2(\F_N)\). We use the
+finite-field construction of Chau~\cite{chau} and the Pauli mixing
+description of Cleve, Leung, Liu and Wang~\cite{nearlinear}.
+For the two-design property of the full Clifford group see
+Dankert et al.~\cite{designs}. We specify the representatives because
+the key distribution and the transposes in the moment calculation matter.
+
+\begin{proposition}\label{prop:field}
+For \(1\le m<n\), field Clifford encryption with \(N^3(N^2-1)\)
+equally likely keys has perfect correctness and perfect secrecy before
+key release. For every distinct challenge pair its joint success
+probability in \(C_{qc}\) satisfies
+\[
+ \win\le\tfrac12+\min\{\tfrac12,\tfrac94\,2^{-(n-m)/24}\}.
+\]
+The key admits a \(5n\)-bit encoding.
+\end{proposition}
+
+\paragraph{Representatives and sampling.}
+Identify the computational labels with \(\F_N\) in a binary basis
+\(e_1,\ldots,e_n\), reserving \(s\) coordinates for the suffix.
+The absolute trace \(\tr(x)=\sum_{h=0}^{n-1}x^{2^h}\) takes values
+in \(\F_2\) and is nonzero as a map since its polynomial has degree
+less than \(N\). Thus \(\tr(xy)\) is a nondegenerate pairing. Define
+\[
+ X(t)\ket x=\ket{x+t},\quad Z(z)\ket x=(-1)^{\tr(zx)}\ket x,\quad
+ M(a)\ket x=\ket{ax},\quad
+ \mathcal F_{xy}=N^{-1/2}(-1)^{\tr(xy)}
+\]
+for \(a\ne0\). For \(b\in\F_N\) put
+\[
+ q_b(x)=\sum_{i,j}x_ix_j\tr(b e_i e_j)\pmod4,\qquad
+ U_b\ket x=\mathrm i^{q_b(x)}\ket x .
+\]
+Here the bits in the sum are lifted to integers. Expanding the
+diagonal and the paired off-diagonal terms gives
+\[
+ q_b(x+y)-q_b(x)-q_b(y)=2\tr(bxy)\pmod4 .
+\]
+Let \(V_b=U_b\mathcal F\) for finite \(b\) and \(V_\infty=I\).
+The key consists of independent uniform
+\(b\in\F_N\cup\{\infty\}\), \(a\in\F_N^*\) and \(c,t,z\in\F_N\).
+Apply
+\begin{equation}\label{eq:field}
+ U=V_b X(t) M(a) Z(z) U_c
+\end{equation}
+to the message with a maximally mixed \(s\)-qubit suffix. Inverting
+\(U\) and measuring the first block recovers the message. Up to a phase,
+\(U\ket w=V_b\ket{aw+t}\), so each triple \((b,a,t)\) has multiplicity
+\(N^2\) in the projector average. The receivers may use all five
+parameters.
+
+There are \(N^2-1\) values of \((b,a)\), leaving one unused \(2n\)-bit
+word. Rejecting that word gives exact sampling in expected constant
+trials. The uniform law has a non-dyadic denominator, whereas the key of
+Section~\ref{sec:binary} is sampled in a fixed number of fair tosses.
+Given the field arithmetic, the circuit uses binary linear maps,
+Hadamards and diagonal Clifford phases. For example, a uniform field
+representation for \(n=2^j\) starts from \(\F_2\) and at every doubling
+adjoins a root of \(t^2+t+u\) for a basis element \(u\) of trace one.
+Such an element exists by nonzero trace, and the polynomial has no root
+since \(\tr(v^2+v)=0\). Recursive reduction uses a constant number of
+smaller field multiplications per level, and repeated squaring computes
+the traces in polynomial time.
+
+\paragraph{Two-copy average.}
+The Hermitian Paulis \(W_{h,l}=\mathrm i^{\tr(hl)}X(h)Z(l)\) form
+an orthogonal basis with squared Hilbert--Schmidt norm \(N\). On labels
+up to signs, \(U_c\) sends \((h,l)\) to \((h,l+ch)\) by the polar
+identity, \(\mathcal F\) interchanges the entries and \(M(a)\) acts
+by \(\diag(a,a^{-1})\). Thus the triples \((b,a,c)\) run once over
+\(\mathrm{SL}_2(\F_N)\). Indeed, the image of the vertical line
+determines \(b\), and removing the action of \(V_b\) leaves the matrix
+\[
+ \begin{pmatrix}a&0\\c/a&1/a\end{pmatrix},
+\]
+which determines \(a,c\). For each such action the parameters \(t,z\)
+supply a uniform Pauli translation, since moving them to the left
+permutes their labels.
+
+On two copies, character orthogonality kills \(W_v\otimes W_w\) for
+\(v\ne w\) under Pauli averaging. When \(v=w\ne0\), the two signs
+cancel and the image label is uniform on the nonzero vectors, since
+each extends to a determinant-one basis. The average is
+\[
+ \frac1{N^2-1}\sum_{u\ne0}W_u\otimes W_u
+   =\frac{N\Swap-I\otimes I}{N^2-1},
+\]
+by the expansion of the swap in a Hermitian orthogonal basis.
+The identity tensor is fixed. The resulting average has range in the
+span of the identity and swap, both fixed by the Haar average.
+Composing on the left with Haar averaging therefore leaves it unchanged,
+and Haar invariance identifies this composition with the Haar average.
+This proves the exact two-design property. The one-copy Pauli average
+alone sends each ciphertext to \(I/N\).
+
+\paragraph{The two moments.}
+For traceless Hermitian \(Y\), put \(G=(UYU^*)^\tp\).
+The two-copy average of \(Y\otimes Y\) has trace zero and inner product
+\(\Tr(Y^2)\) with the swap. The full transpose fixes both invariant
+tensors, hence
+\begin{equation}\label{eq:twirl}
+ \E G_{ij}G_{ba}
+ =\frac{\Tr(Y^2)}{N^2-1}
+  \left(\delta_{ia}\delta_{jb}-\frac{\delta_{ij}\delta_{ba}}N\right).
+\end{equation}
+For \(F_k\) and \(A_k\) the respective coefficients are
+\begin{equation}\label{eq:deltas}
+ \beta_F=\frac{N(N-d)}{d(N^2-1)},\qquad
+ \delta=\beta_A=\frac{N^2}{d(N^2-1)}\le\frac1r .
+\end{equation}
+Indeed, before conjugation the sum and difference of the two support
+projections have squared Hilbert--Schmidt norm \(d\), with traces \(d\)
+and zero. Centering the scaled sum subtracts \(N\) from its squared
+norm. Hermiticity turns~\eqref{eq:twirl} into the entry covariance in
+\eqref{eq:scalar}, with the scalar component subtracted. Substitution
+in~\eqref{eq:ordered} gives exactly
+\[
+ \beta_F\left(V^2-\frac1N\sum_i X_i^*L X_i\right).
+\]
+In particular the second ordering in~\eqref{eq:twoorders} is specific
+to the real signs. Theorem~\ref{thm:criterion} with \(\beta=1/r\)
+proves Proposition~\ref{prop:field}.
+
+\section{Finite bounds and reproducibility}\label{sec:checks}
+
+The asymptotic estimate~\eqref{eq:powers} becomes trivial quickly at
+small parameters. We give separate, nontrivial bounds for the field
+ensemble to compare with finite computations. These bounds also apply
+at \(m=n\), where \(r=1\).
+
+\begin{proposition}\label{prop:finite}
+Let \(n\ge2\), \(1\le m\le n\), and use the field ensemble
+of~\eqref{eq:field}. For \(\delta\) as in~\eqref{eq:deltas} put
+\(f=3\delta/4+1/2+\delta^2/16\). For all commuting strategies,
+\begin{equation}\label{eq:finite}
+ \norm{ST}\le\delta,\qquad
+ \norm{SKT}\le\delta+\tfrac14,\qquad
+ \norm{SK^jT}\le f^2\quad(j\ge2).
+\end{equation}
+For \(m=1\) the bound \(\delta\) holds for every \(j\ge0\).
+\end{proposition}
+
+\begin{proof}
+The endpoint bound follows from Lemma~\ref{lem:endpoints} using
+\(\beta_A=\delta\). For \(m=1\) the reordering in
+Section~\ref{sec:game} suffices. In general form \(Y_B,Y_C\) by replacing
+\(E_k^\tp\) by \(D_k^\tp\) in the columns \(W_B,W_C\).
+Since \((D_k^\tp)^2=E_k^\tp\), they are contractions with
+\(J^*Y_B=S\), \(J^*Y_C=T\) and \(Y_B^*Y_C=K\).
+Writing \(\Pi=I-JJ^*\) gives
+\[
+ K=ST+Y_B^*\Pi Y_C,\qquad
+ Y_B^*\Pi Y_B\le I-S^2,\qquad Y_C^*\Pi Y_C\le I-T^2 .
+\]
+Thus \(\norm{\Pi Y_B S}^2\le\norm{S^2-S^4}\le1/4\), and similarly for
+\(T\). This gives \(\norm{SKT}\le\norm{S(ST)T}+1/4\le\delta+1/4\).
+
+For unit \(v\), let \(x=\norm{Tv}^2\). Since \(\norm{T^2v}\ge x\),
+\[
+ \norm{KTv}\le\delta\sqrt x+\sqrt{x-x^2}
+ \le\frac{3\delta}4+\frac12\sqrt{1+\delta^2/4}\le f .
+\]
+The middle inequality follows from \(\sqrt x\le(1+x)/2\) and
+Cauchy--Schwarz on the unit vector \((2x-1,2\sqrt{x-x^2})\).
+Interchanging the parties and taking adjoints gives \(\norm{SK}\le f\).
+Factoring \(SK^jT=(SK)K^{j-2}(KT)\) proves~\eqref{eq:finite}.
+\end{proof}
+
+\paragraph{Scope of the computation.}
+The accompanying Python program uses only integer and rational
+arithmetic. For \(n=2,3,4\) it checks the binary pair character labels,
+every Toeplitz seed, the partition of input strings, the Walsh sums
+and the entry variances for all \(m<n\) and all nonzero message
+differences. For the field ensemble it checks the polar identity, basis
+projectors, determinant-one actions, nonzero Pauli orbits and character
+cancellation. For \(n=2,3\), \(1\le m\le n\), it also sums both ordered
+covariances in~\eqref{eq:twirl} directly for the pair \(0,1\).
+
+For this pair, with the suffix in the low bits, each receiver uses one
+qubit and a signed \(X\) or \(Z\) measurement. The choices in the
+function \texttt{moments} depend on the basis, multiplier and two
+affine blocks. The program sums all triples \((b,a,t)\) with their common
+multiplicity cancelled. It checks normalization, Hermiticity, all four
+axis combinations, and the presence of off-diagonal ciphertext blocks
+of \(K\) exactly when \(m>1\) for these choices.
+
+For \(n=2,3,4\), \(1\le m\le n\) and \(0\le j\le4\), the program
+certifies intervals \([l,l+1)\,10^{-9}\) for \(\norm{SK^jT}\) with
+these measurements. For instance, for \(n=4,m=3\) the five integers in
+increasing order of \(j\) are
+\[
+ 30\,543\,511,\qquad 6\,736\,172,\qquad 1\,455\,674,\qquad
+ 360\,465,\qquad 81\,504 .
+\]
+The program compares each upper endpoint with the appropriate rational
+bound from Proposition~\ref{prop:finite}. The proposition is analytic.
+The intervals concern only the specified measurements.
+
+\paragraph{Certification of the intervals.}
+Write \(SK^jT=A/D\) with Gaussian integer matrix \(A\) and positive
+integer \(D\). At trial integer \(t\) test strict positive definiteness of
+\[
+ (tD)^2I-10^{18}A^*A .
+\]
+After a common positive rescaling, the program eliminates a positive
+pivot by a Schur complement. It rounds the real and imaginary parts
+of each lower triangular update to integers, retaining Hermitian
+symmetry. Each component changes by less than one. In remaining
+dimension \(h\) the error has norm at most \(2h\) by the row sum bound.
+Subtracting \(2hI\) thus gives a lower matrix and adding \(2hI\) an
+upper matrix. Success of the lower recursion at \(t=l+1\) proves strict
+positivity, while failure of the upper recursion at \(t=l\) rules it out.
+Both conclusions follow inductively from the Schur complement criterion.
+Stored trial integers only shorten the search. Both endpoint tests are
+performed on every run.
+
+\section*{Author contributions and use of AI}
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+
+\begin{thebibliography}{11}
+
+\bibitem{feasibility}
+Prabhanjan Ananth, Fatih Kaleoglu, Xingjian Li, Qipeng Liu and Mark Zhandry.
+\href{https://doi.org/10.1007/978-3-031-15979-4_8}{On the feasibility of
+unclonable encryption, and more}.
+In \emph{Advances in Cryptology---CRYPTO 2022}, Part~II,
+LNCS \textbf{13508}, 212--241. Springer, 2022. \arx{2207.06589}.
+
+\bibitem{pauli}
+Prabhanjan Ananth, Seyoon Ragavan and Amit Sahai.
+Unconditional unclonable encryption.
+\arx{2607.21551v4}, 2026.
+
+\bibitem{arbitrary}
+Archishna Bhattacharyya, Anne Broadbent and Eric Culf.
+Unconditional uncloneable encryption of arbitrary messages.
+\arx{2607.28561v2}, 2026.
+
+\bibitem{botteron}
+Pierre Botteron.
+The Anticommuting Candidate for Unclonable Encryption Is Insecure.
+\arx{2612.27196v1}, 2026.
+
+\bibitem{broadbent}
+Anne Broadbent and S\'ebastien Lord.
+\href{https://doi.org/10.4230/LIPIcs.TQC.2020.4}{Uncloneable quantum
+encryption via oracles}.
+In \emph{15th Conference on the Theory of Quantum Computation,
+Communication and Cryptography (TQC 2020)}, LIPIcs \textbf{158},
+4:1--4:22, 2020. \arx{1903.00130}.
+
+\bibitem{chau}
+H.~F.~Chau.
+\href{https://doi.org/10.1109/TIT.2005.844076}{Unconditionally secure
+key distribution in higher dimensions by depolarization}.
+\emph{IEEE Transactions on Information Theory} \textbf{51}(4),
+1451--1468, 2005.
+
+\bibitem{nearlinear}
+Richard Cleve, Debbie Leung, Li Liu and Chunhao Wang.
+\href{https://doi.org/10.26421/QIC16.9-10-1}{Near-linear constructions
+of exact unitary 2-designs}.
+\emph{Quantum Information and Computation} \textbf{16}(9--10),
+721--756, 2016. \arx{1501.04592}.
+
+\bibitem{bbstates}
+Andrea Coladangelo, Qipeng Liu and Ziyi Xie.
+Unclonable encryption from BB84 states: a simultaneous Goldreich--Levin
+reduction. \arx{2608.17629v2}, 2026.
+\href{https://eprint.iacr.org/2026/1742}{IACR Cryptology ePrint Archive,
+Paper 2026/1742}.
+
+\bibitem{designs}
+Christoph Dankert, Richard Cleve, Joseph Emerson and Etera Livine.
+\href{https://doi.org/10.1103/PhysRevA.80.012304}{Exact and approximate
+unitary 2-designs and their application to fidelity estimation}.
+\emph{Physical Review A} \textbf{80}(1), 012304, 2009.
+
+\bibitem{ragavan}
+Seyoon Ragavan.
+Efficient Unclonable Encryption from Pauli Eigenstates.
+\arx{2607.21811v2}, 2026.
+
+\end{thebibliography}
+\end{document}
