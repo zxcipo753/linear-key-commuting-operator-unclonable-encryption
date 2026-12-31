@@ -3,20 +3,18 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-31",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "creators": [
     {
       "name": "Peng, Qian",
-      "orcid": "0009-0009-2486-2485",
-      "affiliations": []
+      "orcid": "0009-0009-2486-2485"
     },
     {
       "name": "Wu, Peiwei",
-      "orcid": "0009-0008-3096-1669",
-      "affiliations": []
+      "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "<p>We encrypt m classical bits into n qubits with a fresh classical key. After a single ciphertext is split, all receivers learn the key and must distinguish the same two messages. Write s = n − m. Bhattacharyya, Broadbent and Culf obtained the inverse-square-root advantage bound for arbitrary message lengths with a uniform Clifford in the spatial two-receiver game. The full Clifford label takes Θ(n²) bits. We obtain the same order of advantage with linear keys against commuting receivers. For every 1 ≤ m &lt; n, a shared trace form and a rejection-free Hankel sampler give advantage O(2<sup>−s/2</sup>) with 2n − 1 fair key bits. At fixed rate m = ⌊αn⌋, 0 &lt; α &lt; 1, put d = ⌈1/(1 − α)⌉. Commuting Pauli families on an elliptic quadric reduce the key length to (2 − 1/d)n + O<sub>α</sub>(1) bits at advantage O<sub>α</sub>(2<sup>−s/2</sup>). This gives 3n/2 + O(1) bits through rate one half. A symplectic quotient handles the endpoints α = 1 − 1/d at all sufficiently large lengths.</p><p>Both constructions are uniform and polynomial time, use s private preparation bits and have perfect correctness and secrecy. The estimates hold for every finite number of receivers at least two, with commuting measurements on arbitrary Hilbert spaces. A second-moment bound on positive inputs controls the moving support of a message pair. For m ≥ 2 at fixed rate, this comparison with a rate-dependent constant requires at least max{3/2, 1 + α}n − O<sub>α</sub>(1) key bits even for general Hermitian comparison lists. The bound matches the Pauli construction through rate one half and at the endpoints.</p><p>For any perfectly correct scheme, the advantage ε is at least (√2/12) 2<sup>−s/2</sup>, and ε ≤ 1/32 requires key support of size at least 2<sup>m</sup>/(1024ε²). If s tends to infinity and ε ≤ C₀ 2<sup>−s/2</sup> for a length-independent C₀ &gt; 0, at least n − 10 − 2 log₂ C₀ fair bits are eventually necessary. For at least 2<sup>n−1</sup> receivers, a public list of bases achieves C₀ = 10 with n key bits. The leading key coefficient for two receivers remains open.</p><p>The manuscript is licensed under CC BY 4.0. The verification software is distributed under the MIT license.</p>",
+  "description": "<p>We encrypt m classical bits into n qubits with one fresh classical key. Two receivers must split a single ciphertext before learning the entire key and then jointly distinguish two prescribed messages. The bounds hold for every finite number of receivers at least two whose measurements commute across receivers on an arbitrary Hilbert space.</p><p>Write s = n − m and w = s + 1 + ⌈log₂(n + 1)⌉. For every 1 ≤ m &lt; n, successive Pauli measurements give a uniform polynomial-time scheme using n + O(w [1 + max{0, log₂(n/w)}]³) independent fair key bits and s private preparation bits. Recovery is perfect, every message has average ciphertext I/2<sup>n</sup>, and joint distinguishing advantage is at most 1000 · 2<sup>−s/2</sup>. When s tends to infinity and s = o(n), the key length is (1 + o(1))n.</p><p>Perfect recovery alone forces advantage at least (√2/12) · 2<sup>−s/2</sup> and key support of size at least 2<sup>m</sup>/(512ε²) for advantage ε ≤ 1/32. Thus the leading key coefficient is optimal at high rate. We prove a separate lower bound for global second-moment comparisons. At fixed rate α, a construction on an elliptic quadric uses (2 − 1/d)n + O<sub>α</sub>(1) fair bits for d = ⌈1/(1 − α)⌉, including 3n/2 + O(1) bits through rate one half.</p><p>The manuscript is licensed under CC BY 4.0. The verification software is distributed under the MIT license.</p>",
   "keywords": [
     "unclonable encryption",
     "commuting operators",

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Finite checks for linear-key information-theoretic unclonable encryption.
 
-Run with Python 3.8+ and assertions enabled. The exact checks use only the
+Run with Python 3.9+ and assertions enabled. The exact checks use only the
 standard library. When NumPy is available, deterministic floating-point
 examples also exercise the operator inequalities. These tests evaluate
-specified data and do not optimize over strategies.
+specified data. The general security statements are proved in main.tex.
 """
 
 import argparse
@@ -15,6 +15,7 @@ from collections import Counter, defaultdict
 from fractions import Fraction as Q
 from itertools import combinations, combinations_with_replacement, product
 from math import isqrt, sqrt
+from random import Random
 
 # Avoid thread-pool overhead for the small dense matrix tests.
 for variable in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
@@ -614,6 +615,8 @@ def agreement_checks():
             <= (a0 * a0 + b0 * b0) / 2 + 2 * (a1 * a1 + b1 * b1) + 3 * a1 * b1 + 1e-9,
             "joint agreement",
         )
+        check(joint <= (a0**2 + b0**2) / 2 + 2 * (a1**2 + b1**2) + a1*b1 + 1e-9,
+              "agreement after all four pairings")
         # The pointwise version of the split identity uses <q,P p> in place of h^2.
         B, C, J = (
             np.kron(np.eye(N), B),
@@ -683,7 +686,7 @@ def check_shared_form():
                 report += f" top of win operator for fixed observables {check_operators(n, m, data):.8f}"
             print(report)
     if np is None:
-        print("NumPy absent. Complex matrix checks omitted.")
+        print("NumPy absent. Skipping floating-point examples.")
     else:
         overlap_checks()
         agreement_checks()
@@ -858,6 +861,7 @@ def phase_and_hash(F):
                         1 - 2 * parity[(h & mz[z]) ^ (suffix & z)] for z in range(r)
                     )
                     assert amplitude == r * (suffix == T[h // r])
+        check_phase_compression(F, s, tables)
     print(f" n={F.n} distinct multiset labels at lengths 1,2,3: {classes_checked}")
 
 
@@ -1039,6 +1043,8 @@ def phase_game(F, s):
     a = norm_box(ST, den**2)
     b = norm_box(SKT, den**3)
     w = norm_box(win, 4 * den, 3)
+    check(0 < w[0] < w[1] < 500_000,
+          "reported winning-operator upper endpoint below one half")
     assert 0 < a[0] < a[1] and r * a[1] <= 10**6
     assert b[1] <= 10**6 and w[0] > 0
     check_signed_sum(S, T, den, Q(1, r))
@@ -1943,6 +1949,8 @@ def field_game(F, s):
     ]
     a, b = norm_box(ST, count**2), norm_box(SKT, count**3)
     w = norm_box(win, 4 * count, 3)
+    check(0 < w[0] < w[1] < 500_000,
+          "reported winning-operator upper endpoint below one half")
     beta = Q(9, 8 * r)
     assert a[0] > 0 and b[0] > 0 and w[0] > 0
     assert Q(a[1], 10**6) <= beta
@@ -2595,6 +2603,9 @@ def quotient_checks(n, a, L, V, coords, S0, ff, families):
         for v in reps:
             check(fw[v] * len(H) == sum(ff[v ^ h] for h in H), "lift formula")
             cap = (1 << (n - j)) if v == 0 else 1
+            # Use the exact uniform cone weight, also for a nonzero lift.
+            exact_cap = (N >> j) + 1 if v == 0 else 1
+            check(fw[v] <= exact_cap * ((N >> a) - 1), "sharp quotient weight")
             # The zero class has the extra identity allowance in (A).
             cap_full = (N >> j) + 1 if v == 0 else 1
             check(fw[v] * N * ((N >> a) - 1) <= cap_full * (N >> a) * len(S0),
@@ -2723,6 +2734,8 @@ def field_checks(n, a, E):
         count = N * (1 << b)
         check(len(seen) == len(spaces) == count, "no repeated spaces")
         check(count * M == 1 << (2 * n - a), "key count")
+        check(mult * max(ff[1:]) <= mult * M * (1 << b), "sharp Fourier weight")
+        check(ff[0] == (N + 1) * ((N >> a) - 1), "identity weight")
         check(set(directions) <= S0 and max(directions.values()) <= mult,
                 "pointwise incidence")
         check(max(directions.values()) * len(S0) <= 4 * mult * (M - 1) * count,
@@ -2762,7 +2775,7 @@ def quadric_constants():
     check(4 * 8 * 24 < (60 - 32)**2, "main error at ratio eight")
     check(4 * 5 * 60 < 35**2 and 4 * 2 * 144 < 34**2, "linear terms")
     check(10 + 2 * (35 + 3 + 178) + 5 * 60 + 7 * 144 + Q(1, 2) < 1800,
-          "common advantage constant")
+          "relaxed comparison estimate")
     for n in range(2, 121):
         for d in range(2, n + 1):
             a, j = divmod(n, d)
@@ -2908,13 +2921,17 @@ def partial_coeffs(D, B):
                      optimize=True)
 
 
-def check_realignment(table, D, A, F):
+def check_realignment(table, D, A, F, *, sharp):
     n, a, m, spaces, cone, ff, mult = table
     N, M = 1 << n, 1 << m
     I = np.eye(2)
-    lam2 = 4 * mult * M / N
-    size = len(cone)
-    w = 4 * mult * (M - 1) / size
+    # Test both normalizations on the same random inputs.
+    w = mult / len(spaces)
+    lam2 = w * ((N >> a) - 1)
+    relaxed_w, relaxed_lam2 = 4 * mult * (M - 1) / len(cone), 4 * mult * M / N
+    check(w <= relaxed_w and lam2 <= mult * M / N <= relaxed_lam2, "normalizations")
+    if not sharp:
+        w, lam2 = relaxed_w, relaxed_lam2
     B, C = random_positive(2 * N), random_positive(2 * N)
     Bv, Cv = partial_coeffs(D, B), partial_coeffs(D, C)
     P = np.kron(D[sorted(cone)], I)
@@ -3113,8 +3130,12 @@ def check_components():
         estimate = (a[0] ** 2 + b[0] ** 2) / 2
         estimate += 2 * (a[1] ** 2 + b[1] ** 2) + 3 * a[1] * b[1]
         check(main.real <= estimate + 1e-8, "joint pairing")
-        first = second = 0.0
-        for i, j in ((0, 0), (0, 1), (1, 0)):
+        check(main.real <= estimate - 2 * a[1] * b[1] + 1e-8, "four-pair bound")
+        first = second = grouped = 0.0
+        for i, j in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            if i == j == 1:
+                check(first <= b[0] ** 2 + 4 * b[1] ** 2 + 1e-8, "first three pairs")
+                check(second <= a[0] ** 2 + 4 * a[1] ** 2 + 1e-8, "second three pairs")
             D = B @ G[i] - j * np.einsum("kl,lwab->kwab", J, G[i])
             E = C @ F[j] - i * np.einsum("kl,lwab->kwab", J, F[j])
             DA = np.einsum("iwab,tbc->iwtac", dagger(D), zeta[j])
@@ -3124,6 +3145,10 @@ def check_components():
             gp2 = action(B, gp[i], Iv) - j * np.einsum("kl,lab->kab", J, gp[i])
             fp2 = action(Iu, fp[j], C) - i * np.einsum("kl,lab->kab", J, fp[j])
             close(np.vdot(DA, EA).real, np.vdot(fp2, gp2).real, "commuted arrays")
+            grouped += np.vdot(fp2, gp2).real
+        jf = np.einsum("ij,jkl->ikl", J, fp[1])
+        jg = np.einsum("ij,jkl->ikl", J, gp[1])
+        close(grouped, main.real + np.vdot(jf, jg).real, "four-pair expansion")
         check(first <= b[0] ** 2 + 4 * b[1] ** 2 + 1e-8, "first array group")
         check(second <= a[0] ** 2 + 4 * a[1] ** 2 + 1e-8, "second array group")
 
@@ -3134,7 +3159,11 @@ def check_quadric_matrices(tests):
     for table in tests:
         D = paulis(table[0])
         A, F = projectors(table, D)
-        check_realignment(table, D, A, F)
+        # Replay the random examples with both sets of comparison constants.
+        state = matrix_rng.bit_generator.state
+        check_realignment(table, D, A, F, sharp=False)
+        matrix_rng.bit_generator.state = state
+        check_realignment(table, D, A, F, sharp=True)
         check_game(A, F)
     print(f"Projectors, moments and game identities passed for {len(tests)} triples.")
     check_operator_comparison()
@@ -3143,6 +3172,736 @@ def check_quadric_matrices(tests):
     check_components()
     check_scales(8)
     print("Comparison traces, majorants, six scales at both ratios and 32 component tests passed.")
+
+
+# Successive measurements, common rows and the terminal polynomial phase.
+def next_power(n):
+    return 1 << (n - 1).bit_length()
+
+
+def key_count(n, s):
+    assert 0 < s < n
+    v = next_power(32 * (s + 1 + n.bit_length()))
+    assert v >= 128
+    d, paid, masks, steps = n, 0, 0, 0
+    assert (1000 * n - 1).bit_length() <= v // 4 - s
+    while d >= 128 * v:
+        t = d // 128
+        length = 1 + ((d - 1) // v).bit_length()
+        assert 1 << (length - 2) < (d + v - 1) // v <= 1 << (length - 1)
+        assert v <= t and 256 * t >= d
+        g = (2 * t + v - 1) // v
+        assert 4 * v * (1 << (length - 1)) >= 2 * d
+        assert 1 << length > 3 * (g - 1)
+        assert 12 * v * (g - 1) + 2 * t <= d // 4
+        assert 2 + 4 * t <= d // 4
+        # 3 E0 <= 2^(-v/2), using the history error estimate.
+        assert (9 * n * n * (2 + 2 * (n + 1))).bit_length() <= v
+        paid += 4 * v * length * length
+        masks += t
+        steps += 1
+        d -= t
+    f = next_power(d)
+    assert f < 256 * v and d > s and d - s + masks == n - s
+    return paid + masks + 8 * f, steps, d
+
+
+def grid(length, count):
+    """Greedy conditional expectations for the grid overlap bound, with integer tie breaking."""
+    result = []
+    for i in range(count):
+        weights = [1] * i
+        graph = []
+        for col in range(length):
+            costs = [0] * length
+            for w, old in zip(weights, result):
+                costs[old[col]] += w
+            pick = costs.index(min(costs))
+            graph.append(pick)
+            for k, old in enumerate(result):
+                if old[col] == pick:
+                    weights[k] *= 2
+        assert sum(weights) <= 3 * i
+        assert weights == [2 ** sum(a == b for a, b in zip(old, graph))
+                           for old in result]
+        result.append(tuple(graph))
+    assert len(set(result)) == count
+    return result
+
+
+def check_lengths():
+    for n in range(2, 48):
+        for s in range(1, n):
+            assert key_count(n, s)[0] == 8 * next_power(n)
+    for k in range(15, 42):
+        for s in (1, 64, 128, 255):
+            key_count((1 << k) - 11, s)
+    ks = key_count(1 << 36, 128)
+    assert ks == (82_337_210_196, 1415, 1_040_556)
+    assert 5 * ks[0] < 6 * (1 << 36)
+    assert key_count(1 << 56, 1 << 28)[0] == 97_112_927_662_960_260
+    large = [key_count(1 << k, 1 << (k // 2))[0] for k in (56, 60, 64)]
+    assert all(2 * a < 3 * (1 << k) for a, k in zip(large, (56, 60, 64)))
+    for length in range(8, 15):
+        grid(length, 1 << (length - 7))
+    print("Length and overlap checks passed. n=2^36, s=128, key=%d." % ks[0])
+
+
+def multiply(a, b, f=4):
+    """F4 and F16 in fixed irreducible polynomial bases."""
+    modulus = {2: 0b111, 4: 0b10011}[f]
+    c = 0
+    while b:
+        if b & 1:
+            c ^= a
+        a <<= 1
+        if a >= (1 << f):
+            a ^= modulus
+        b >>= 1
+    return c
+
+
+def power(a, e, f=4):
+    out = 1
+    for _ in range(e):
+        out = multiply(out, a, f)
+    return out
+
+
+def evaluate(coeffs, x, f):
+    y = 0
+    for c in reversed(coeffs):
+        y = multiply(y, x, f) ^ c
+    return y
+
+
+def binary_rank(values):
+    pivots = {}
+    for x in values:
+        while x:
+            b = x.bit_length()
+            if b not in pivots:
+                pivots[b] = x
+                break
+            x ^= pivots[b]
+    return len(pivots)
+
+
+def multilinear(symbols, data):
+    vals = [symbols[0]]
+    for var in symbols[1:]:
+        vals += [multiply(v, var) for v in vals]
+    ans = 0
+    for k, term in enumerate(vals):
+        ans ^= multiply((data >> (4*k)) & 15, term)
+    return ans
+
+
+def check_symbols():
+    for f in (2, 4):
+        for x in range(1, 1 << f):
+            assert power(x, (1 << f) - 1, f) == 1
+    # Complete multiplier average for selected two-variable polynomials.
+    for data in (1, 0xA725, 0x1111, 0x0120, 0x8000, 0x7A00):
+        counts = Counter(multilinear(v, data) for v in product(range(16), repeat=3))
+        for h in range(1, 16):
+            s = sum(cnt * sign(val & h) for val, cnt in counts.items())
+            assert 0 <= s <= 2 * 16**2
+    # A reduced symbol width. Check the old-row span after fixing cells.
+    rng = Random(113)
+    graphs = grid(5, 9)
+    cells = [[rng.randrange(16) for _ in range(5)] for _ in range(5)]
+    for earlier, current in combinations(graphs, 2):
+        overlap = [i for i in range(5) if earlier[i] == current[i]]
+        def bits(on):
+            sym = [cells[col][earlier[col]] for col in range(5)]
+            for i, val in zip(overlap, on):
+                sym[i] = val
+            vals = [multilinear(sym, 1 << i) for i in range(64)]
+            return [sum(((z >> h) & 1) << i for i, z in enumerate(vals))
+                    for h in range(4)]
+        forms = [k for on in product(range(2), repeat=len(overlap)) for k in bits(on)]
+        rk = binary_rank(forms)
+        assert rk <= 4 * (1 << len(overlap))
+        for _ in range(3):
+            assert binary_rank(forms + bits([rng.randrange(16) for i in overlap])) == rk
+    print("Multilinear symbols, bias and coefficient spans passed.")
+
+
+# Small matrices in the remainder of the file have dyadic real/imaginary
+# parts. Even the largest unscaled sums below have fewer than 53 bits.
+def matrix_adjoint(a):
+    return [[x.conjugate() for x in row] for row in zip(*a)]
+
+
+def mm(a, b):
+    cols = list(zip(*b))
+    return [[sum(x*y for x, y in zip(row, col)) for col in cols] for row in a]
+
+
+def plus(a, b):
+    return [[x+y for x, y in zip(row, col)] for row, col in zip(a, b)]
+
+
+def matrix_scale(a, s):
+    return [[s*x for x in row] for row in a]
+
+
+def eye(n):
+    return [[int(i == j) for j in range(n)] for i in range(n)]
+
+
+def matrix_trace(a):
+    return sum(row[i] for i, row in enumerate(a))
+
+
+def kron(a, b):
+    return [[x*y for x in ar for y in br] for ar in a for br in b]
+
+
+def norm2(a):
+    return sum((z*z.conjugate()).real for row in a for z in row)
+
+
+def blockdiag(a, b):
+    return [row + [0]*len(b[0]) for row in a] + [[0]*len(a[0]) + row for row in b]
+
+
+def pauli(d, label):
+    D = 1 << d
+    x, z = label % D, label // D
+    out = [[0]*D for _ in range(D)]
+    for i in range(D):
+        out[i ^ x][i] = (1j ** bin(x & z).count("1")) * sign(z & i)
+    return out
+
+
+def partial(a, D):
+    k = len(a) // D
+    return [[sum(a[t*k+i][t*k+j] for t in range(D)) for j in range(k)]
+            for i in range(k)]
+
+
+def check_history():
+    d = 2
+    D = 1 << d
+    rng = Random(99)
+    b = [[rng.randrange(-2, 3) + 1j*rng.randrange(-2, 3)
+          for _ in range(3)] for i in range(2*D)]
+    z = mm(b, matrix_adjoint(b))
+    ps = [kron(pauli(d, lab), eye(2)) for lab in range(D*D)]
+    coeff = [norm2(partial(mm(p, z), D)) for p in ps]
+    for u, p in enumerate(ps):
+        value = sum(sign(((u % D) & (i // D)) ^ ((u // D) & (i % D))) * c
+                    for i, c in enumerate(coeff))
+        assert value == D * matrix_trace(mm(mm(z, p), mm(z, p))) and value >= 0
+    # Two isotropic combinations of four noncommuting generators.
+    labels = (1, 4, 2, 8)
+    def word(y):
+        a = eye(2*D)
+        for i, lab in enumerate(labels):
+            if (y >> i) & 1:
+                a = mm(ps[lab], a)
+        return a
+    words = [word(i) for i in range(16)]
+    h = (5, 10)
+    for i in range(4):
+        p = mm(words[h[0] if i & 1 else 0], words[h[1] if i & 2 else 0])
+        assert p == words[(h[0] if i & 1 else 0) ^ (h[1] if i & 2 else 0)]
+    # The unused generators are put on the left, as in the proof.
+    basis = h + (1, 2)
+    assert binary_rank(basis) == 4
+    changed = []
+    for i in range(16):
+        a = eye(2*D)
+        label = 0
+        for j, y in enumerate(basis):
+            if (i >> j) & 1:
+                a = mm(words[y], a)
+                label ^= y
+        assert any(a == matrix_scale(words[label], t) for t in (1, -1, 1j, -1j))
+        changed.append(a)
+    def entry(i, j):
+        return partial(mm(mm(changed[i], z), matrix_adjoint(changed[j])), D)
+    blocks = [[entry(i, j) for j in range(4)] for i in range(4)]
+    for i, j, t in product(range(4), repeat=3):
+        assert entry(i + 4*t, j + 4*t) == blocks[i][j]
+    def walsh(a, b):
+        r = matrix_scale(eye(2), 0)
+        for i, j in product(range(4), repeat=2):
+            r = plus(r, matrix_scale(blocks[i][j], sign(a & i)*sign(b & j)))
+        return matrix_scale(r, 1/16)
+    total = matrix_scale(eye(2), 0)
+    for a in range(4):
+        q = matrix_scale(eye(2*D), 0)
+        for i in range(4):
+            q = plus(q, matrix_scale(changed[i], sign(a & i)/4))
+        assert mm(q, q) == q and matrix_adjoint(q) == q
+        assert walsh(a, a) == partial(mm(q, z), D)
+        total = plus(total, walsh(a, a))
+        for j in range(4):
+            if j != a:
+                assert norm2(walsh(a, j)) == 0
+    assert total == partial(z, D)
+    print("Pauli Fourier signs, history basis change and joint outcomes passed.")
+
+
+def field_rank(a, f):
+    a = [list(x) for x in a]
+    k = 0
+    for col in range(len(a[0])):
+        pivot = next((i for i in range(k, len(a)) if a[i][col]), None)
+        if pivot is None:
+            continue
+        a[k], a[pivot] = a[pivot], a[k]
+        inv = power(a[k][col], (1 << f)-2, f)
+        a[k] = [multiply(x, inv, f) for x in a[k]]
+        for i in range(k+1, len(a)):
+            if a[i][col]:
+                a[i] = [x ^ multiply(a[i][col], y, f) for x, y in zip(a[i], a[k])]
+        k += 1
+    return k
+
+
+def hashes(m, s):
+    f = next_power(m+s)
+    laws = Counter()
+    for a, b in product(range(1 << f), repeat=2):
+        values = tuple((multiply(a, u, f) ^ multiply(b, multiply(u, u, f), f))
+                       % (1 << s) for u in range(1 << m))
+        assert values[0] == 0
+        assert all(values[x ^ y] == (values[x] ^ values[y])
+                   for x in range(1 << m) for y in range(1 << m))
+        laws[values] += 1
+    for x in range(1, 1 << m):
+        counts = Counter()
+        for val, cnt in laws.items():
+            counts[val[x]] += cnt
+        assert len(counts) == 1 << s and len(set(counts.values())) == 1
+        for y in range(x+1, 1 << m):
+            counts = Counter()
+            for val, cnt in laws.items():
+                counts[val[x], val[y]] += cnt
+            assert len(counts) == 1 << (2*s) and len(set(counts.values())) == 1
+    return laws
+
+
+def outside(m, s, x, val, phases):
+    """Transposed terminal block, with prefix in the low m bits."""
+    D, M = 1 << (m+s), 1 << m
+    return [[phases[i].conjugate()*phases[k]*sign((i ^ k) & x)
+             * (val[(i ^ k) % M] == ((i ^ k) >> m))
+             for k in range(D)] for i in range(D)]
+
+
+def prepare(m, s, x, val, phases):
+    """Terminal basis columns, multiplied by sqrt(D)."""
+    D = 1 << (m+s)
+    def label(z):
+        ht = sum(parity(val[1 << j] & z) << j for j in range(m))
+        return (x ^ ht) + (z << m)
+    return [[phases[i]*sign(i & label(z)) for z in range(1 << s)] for i in range(D)]
+
+
+def check_last_block():
+    # Vandermonde independence on every 6-subset of F16.
+    rows = [[power(x, e) for e in range(6)] for x in range(16)]
+    for subset in combinations(rows, 6):
+        assert field_rank(subset, 4) == 6
+    phases4 = Counter(tuple(evaluate(c, x, 2) for x in range(4))
+                      for c in product(range(4), repeat=6))
+    assert len(phases4) == 4**4 and set(phases4.values()) == {16}
+    for m, s in ((1, 1), (2, 1), (1, 2), (2, 2), (3, 1)):
+        D, M, r = 1 << (m+s), 1 << m, 1 << s
+        f = next_power(m+s)
+        coeffs = (2, 3, 1, 2, 0, 1)
+        phases = [1j**(evaluate(coeffs, i, f) & 3) for i in range(D)]
+        sigs = {(i, k): tuple((int(k == j)-int(i == j)) % 4 for j in range(D))
+                for i, k in product(range(D), repeat=2) if i != k}
+        assert len(set(sigs.values())) == D*(D-1) and (0,)*D not in sigs.values()
+        law = hashes(m, s)
+        weights = Counter()
+        for val, multiplicity in law.items():
+            total = matrix_scale(eye(D), 0)
+            for x in range(M):
+                a = prepare(m, s, x, val, phases)
+                assert mm(matrix_adjoint(a), a) == matrix_scale(eye(r), D)
+                R = outside(m, s, x, val, phases)
+                assert matrix_scale(R, r) == [list(row) for row in zip(*mm(a, matrix_adjoint(a)))]
+                assert mm(R, R) == matrix_scale(R, M)
+                total = plus(total, R)
+            assert total == matrix_scale(eye(D), M)
+            for i, k in sigs:
+                if R[i][k]:
+                    weights[i, k] += multiplicity
+        for i, k in sigs:
+            assert r*weights[i, k] == sum(law.values()) * ((i ^ k) % M != 0)
+    # Exhaust the projected two-bit instance, including the zero hash.
+    for val in hashes(1, 1):
+        for x in (0, 1):
+            mean = matrix_scale(eye(4), 0)
+            for word, count in phases4.items():
+                R = outside(1, 1, x, val, [1j**z for z in word])
+                mean = plus(mean, matrix_scale(R, count))
+            assert mean == matrix_scale(eye(4), 4**6)
+    print("Last-block hash, phase law, supports, secrecy and covariance passed.")
+
+
+# Fast exact real 2 by 2 integer matrices for the ordered moment.
+UNIT = (1, 0, 0, 1)
+
+
+def prod(a, b):
+    p, q, r, s = a
+    i, j, k, l = b
+    return p*i+q*k, p*j+q*l, r*i+s*k, r*j+s*l
+
+
+def tpose(a):
+    return a[0], a[2], a[1], a[3]
+
+
+def acc(a, scale_b, b):
+    return tuple(x + scale_b*y for x, y in zip(a, b))
+
+
+def multi(*args):
+    a = args[0]
+    for b in args[1:]:
+        a = prod(a, b)
+    return a
+
+
+def pos(a):
+    p, q, r, s = a
+    return q == r and p >= 0 and s >= 0 and p*s >= q*q
+
+
+def column(X):
+    a = ZERO
+    for x in X:
+        a = acc(a, 1, prod(tpose(x), x))
+    return a
+
+
+def edge_sig(i, j):
+    # Integer encoding of the signed multiplicities of k -> l.
+    # Base 8 is larger than all possible digit differences in a triple.
+    return 8**j - 8**i
+
+
+def actual_moment(val, path, A, inside):
+    """Constant phase coefficient. No triangle assumption in the summation."""
+    m, r = 4, 2
+    D = m*r
+    def edges(msg):
+        for i in range(D):
+            for k in range(D):
+                if val[(i ^ k) % m] == ((i ^ k)//m):
+                    yield i, k, sign(msg & (i ^ k)), edge_sig(i, k)
+    coeff = {}
+    for msg, B in inside:
+        for b, a, sgn, char in edges(msg):
+            if b != a:
+                coeff[char] = acc(coeff.get(char, ZERO), sgn, prod(B[a], tpose(B[b])))
+    out = ZERO
+    for i, k, sgn, char in edges(path):
+        value = ZERO
+        for h, mat in coeff.items():
+            other = coeff.get(-h-char)
+            if other:
+                value = acc(value, 1, prod(mat, other))
+        out = acc(out, sgn, multi(tpose(A[i]), value, A[k]))
+    return out
+
+
+def predicted_moment(A, B, diff):
+    """Terms of the predicted mean in units of 1/r^2, r=2."""
+    d2, first, second = ZERO, ZERO, ZERO
+    for i in range(8):
+        for a, b in product(range(8), repeat=2):
+            if (a ^ b) % 4:
+                word = multi(tpose(A[i]), B[a], tpose(B[b]), B[b], tpose(B[a]), A[i])
+                d2 = acc(d2, 2, word)
+        for k, l in product(range(8), repeat=2):
+            if len({i % 4, k % 4, l % 4}) < 3:
+                continue
+            sgn = sign((i ^ k) & diff)
+            first = acc(first, sgn, multi(tpose(A[i]), B[i], tpose(B[l]), B[l],
+                                           tpose(B[k]), A[k]))
+            second = acc(second, sgn, multi(tpose(A[i]), B[l], tpose(B[k]), B[i],
+                                             tpose(B[l]), A[k]))
+    return d2, first, second
+
+
+def check_third():
+    rng = Random(481)
+    law = hashes(2, 1)
+    assert len(law) == 4 and len(set(law.values())) == 1
+    seen = [False, False]
+    for trial in range(4):
+        X = [[tuple(rng.randint(-2, 2) for _ in range(4)) for _ in range(8)]
+             for j in range(2)]
+        assert any(prod(a, b) != prod(b, a) for a, b in combinations(X[0], 2))
+        V = column(X[0] + X[1])
+        # X_i / scale0 is both row and column contractive, so u=1 works.
+        scale0 = isqrt(V[0]+V[3])+1
+        assert pos(acc(tuple(scale0**2*x for x in UNIT), -1, V))
+        for messages in ((0, 0), (0, 1), (3, 1), (3, 0)):
+            full = ZERO
+            for h, A in enumerate(X):
+                for val in law:
+                    full = acc(full, 1, actual_moment(val, messages[h], A,
+                                                       list(zip(messages, X))))
+                for j, B in enumerate(X):
+                    observed = ZERO
+                    for val in law:
+                        observed = acc(observed, 1, actual_moment(val, messages[h], A,
+                                                                   [(messages[j], B)]))
+                    d2, first, second = predicted_moment(A, B, messages[h] ^ messages[j])
+                    assert observed == acc(acc(d2, 1, first), 1, second)
+                    assert first == tpose(first) and second == tpose(second)
+                    if h != j and messages[h] != messages[j]:
+                        seen[0] |= first != ZERO
+                        seen[1] |= second != ZERO and first != second
+                    va = column(A)
+                    assert pos(acc(tuple(4*scale0**4*x for x in va), -1, first))
+                    assert pos(acc(tuple(scale0**4*x for x in va), -1, second))
+            # Full is four times the expectation for the unscaled rows.
+            assert pos(full)
+            assert pos(acc(tuple(28*scale0**4*x for x in V), -1, full))
+    assert all(seen)
+    print("Ordered mixed-path triangles and common-row third moment passed.")
+
+
+def inner(a, b):
+    return sum(x.conjugate()*y for u, v in zip(a, b) for x, y in zip(u, v))
+
+
+def op(A, x):
+    # Receiver operator on columns of x, with ordinary ket convention.
+    return mm(x, [list(r) for r in zip(*A)])
+
+
+def signed(x):
+    return x[:len(x)//2] + matrix_scale(x[len(x)//2:], -1)
+
+
+def check_row_gram():
+    rng = Random(67)
+    # Verify the transpose in the row allowance, allowing E to mix both past paths.
+    def mat(n, k):
+        return [[rng.randrange(-1, 2) + 1j*rng.randrange(-1, 2)
+                 for _ in range(k)] for _ in range(n)]
+    X = [mat(2, 3) for _ in range(4)]
+    z = mat(4, 2)
+    e = mat(4, 2)
+    e = mm(e, matrix_adjoint(e))
+    F = blockdiag(pauli(1, 3), matrix_scale(pauli(1, 3), -1))
+    W = blockdiag([[1, -1j]], [[1, 1j]])
+    assert mm(matrix_adjoint(W), W) == plus(F, eye(4))
+    Z = []
+    for w in W:
+        row = matrix_scale(X[0], 0)
+        for c, a in zip(w, X):
+            row = plus(row, matrix_scale(a, c))
+        Z.append(row)
+    change = matrix_scale(eye(2), 0)
+    for group, sgn in ((Z, 1), (X, -1)):
+        for a in group:
+            change = plus(change, matrix_scale(mm(a, matrix_adjoint(a)), sgn))
+    left = inner(z, mm(e, op(change, z)))
+    xi = [op(matrix_adjoint(a), z) for a in X]
+    right = sum(F[j][i]*inner(xi[i], mm(e, xi[j]))
+                for i, j in product(range(4), repeat=2))
+    assert left == right and left != 0 and left.imag == 0
+    # A primal-dual pair for the row allowance, with noncommuting
+    # density rho and test D. Clear scalar denominators in the PSD tests.
+    rho, d = (1, 0, 0, 4), (0, 1, 1, 0)
+    four_s, two_phi = (4, 2, 2, 1), (1, 2, 2, 4)
+    assert pos(four_s) and pos(acc(four_s, -4, d))
+    assert pos(two_phi) and pos(acc(acc(ZERO, 2, rho), -1, two_phi))
+    assert prod(rho, d) != prod(d, rho)
+    assert sum(prod(rho, four_s)[::3]) == 2 * sum(prod(two_phi, d)[::3]) == 8
+    # For scalar rows b is the nuclear norm of the matrix of columns.
+    # Evaluate its square on a normalized two-column stack by the Gram
+    # trace and determinant, using the Gram before dividing by two.
+    separate = [[1, 0], [0, 1]]
+    duplicated = [[1, 1], [0, 0]]
+    for stack, target in ((separate, 2), (duplicated, 1)):
+        gram = mm(matrix_adjoint(stack), stack)
+        det = gram[0][0]*gram[1][1] - gram[0][1]*gram[1][0]
+        assert matrix_trace(gram) + 2*isqrt(det) == 2*target
+    print("Row Gram transpose, positive allowance and common-input example passed.")
+
+
+def check_pairing():
+    # Two matrix factors on a four-dimensional space. Scale by integer
+    # powers of two to test the array equality and defect bound.
+    def vec(values):
+        return [[z] for z in values]
+    xi = vec([1, 0, 0, 1])
+    for perturb in (0, 1, 2):
+        zeta = vec([1, perturb, 0, 1])
+        sums = [matrix_scale(eye(4), 0) for j in range(2)]
+        gap, overlap = 0, 0
+        for lab in range(4):
+            A = pauli(1, lab)
+            X = matrix_scale(kron(A, eye(2)), 1/2)
+            Y = matrix_scale(kron(eye(2), [list(row) for row in zip(*A)]), 1/2)
+            for i, mat in enumerate((X, Y)):
+                sums[i] = plus(sums[i], mm(mat, matrix_adjoint(mat)))
+            a, b = mm(matrix_adjoint(X), zeta), mm(matrix_adjoint(Y), xi)
+            lhs = inner(mm(Y, zeta), mm(X, xi))
+            assert lhs == inner(a, b)
+            overlap += lhs
+            gap += norm2(plus(a, matrix_scale(b, -1)))
+        assert sums == [eye(4), eye(4)]
+        assert gap == norm2(xi) + norm2(zeta) - 2*overlap.real
+        assert gap == perturb**2
+    print("Commutant pairing and alignment defect passed.")
+
+
+def prefix(a):
+    # Conjugated decoder bra times sqrt(2). A phase on the first
+    # qubit, a controlled permutation and a Hadamard give these rows.
+    return [[(1j**b)*sign(a & b)*int(k == (i ^ b)) for b in range(2)
+             for k in range(8)] for i in range(8)]
+
+
+def full_columns(a, suffix, val, phases):
+    # Direct encoded columns times 4, without using prefix().
+    cols = prepare(2, 1, suffix, val, phases)
+    return [[(1j**b)*sign(a & b)*z for z in cols[k ^ b]]
+            for b in range(2) for k in range(8)]
+
+
+def check_score():
+    rng = Random(711)
+    B, C = kron(pauli(1, 1), eye(2)), kron(eye(2), pauli(1, 3))
+    BC = mm(B, C)
+    assert BC == mm(C, B)
+    HX = kron([[1, 0], [0, 0]], eye(2))
+    assert mm(B, HX) != mm(HX, B)
+    assert mm(C, HX) == mm(HX, C)
+    def vectors():
+        return [[rng.randrange(-2, 3) + 1j*rng.randrange(-2, 3)
+                 for _ in range(4)] for _ in range(16)]
+    p, q = vectors(), vectors()
+    u = plus(p, q)
+    change = plus(BC, matrix_scale(eye(4), -1))
+    total = plus(B, C)
+    diff = plus(B, matrix_scale(C, -1))
+    law = list(hashes(2, 1))
+    nonzero = False
+    for trial in range(12):
+        val = law[trial % len(law)]
+        phases = [1j**rng.randrange(4) for _ in range(8)]
+        mask = trial % 2
+        # Check all physical supports for this reduced two-step experiment.
+        supports = []
+        for j in range(8):
+            a, suffix = (j >> 2) ^ mask, j % 4
+            output = full_columns(a, suffix, val, phases)
+            G = matrix_scale([list(r) for r in zip(*mm(output, matrix_adjoint(output)))], 1/2)
+            R = outside(2, 1, suffix, val, phases)
+            W = prefix(a)
+            assert mm(matrix_adjoint(W), mm(R, W)) == G
+            assert mm(G, G) == matrix_scale(G, 8) and matrix_trace(G) == 16
+            supports.append(G)
+        assert all(sum(G[i][j] for G in supports) == 8*(i == j)
+                   for i, j in product(range(16), repeat=2))
+        for i, j in ((0, 1), (1, 5), (3, 4)):
+            # Score before taking the path average, i.e. omit the common 1/2.
+            left = 0
+            for index, sgn in ((i, 1), (j, -1)):
+                left += inner(u, mm(supports[index], op(plus(change, matrix_scale(total, sgn)), u)))
+            P = prefix((i >> 2)^mask) + prefix((j >> 2)^mask)
+            p0, q0 = mm(P, p), mm(P, q)
+            R = blockdiag(outside(2, 1, i % 4, val, phases),
+                          outside(2, 1, j % 4, val, phases))
+            W = matrix_scale(R, 1/2)
+            assert mm(matrix_adjoint(W), W) == R
+            x, y = mm(W, p0), mm(W, q0)
+            v = plus(x, y)
+            right = inner(v, plus(op(change, v), signed(op(total, v))))
+            assert right == left and right.imag == 0
+            dp = -inner(x, plus(op(change, x), signed(op(diff, x))))
+            dq = -inner(y, plus(op(change, y), matrix_scale(signed(op(diff, y)), -1)))
+            assert dp.imag == dq.imag == 0 and min(dp.real, dq.real) >= 0
+            split = inner(v, signed(plus(op(C, x), op(B, y)))) + inner(y, op(change, x))
+            assert left == 2*split.real - dp - dq
+            # The signed correction uses the product B H_X in this order.
+            F = plus(R, matrix_scale(eye(16), -1))
+            corr = signed(op(B, op(HX, p0)))
+            jb = inner(y, signed(op(B, op(HX, x))))
+            assert jb == inner(q0, mm(F, corr)) + inner(q0, corr)
+            nonzero |= (jb != 0 and jb != inner(y, signed(op(HX, op(B, x)))))
+    assert nonzero
+    print("Reduced two-stage support, score, disagreement and correction identities passed.")
+
+
+def check_successive_measurements():
+    check_lengths()
+    check_symbols()
+    check_history()
+    check_row_gram()
+    check_pairing()
+    check_last_block()
+    check_third()
+    check_score()
+
+
+def check_phase_compression(field, s, tables):
+    """A linear phase translates Walsh inputs, leaving only a message mask."""
+    n, r = field.n, 1 << s
+    M = 1 << (n - s)
+    v = [sum(field.tr[field.mul[a][1 << j]] << j for j in range(n))
+         for a in field.R]
+    check(sorted(v) == list(field.R), "trace characters give all translations")
+    for table in set(tables):
+        lt = [sum(parity(table[1 << j] & z) << j for j in range(n - s))
+              for z in range(r)]
+        masks = Counter()
+        for value in v:
+            left, right = divmod(value, r)
+            mask = left ^ lt[right]
+            masks[mask] += 1
+            for z in range(r):
+                check((left ^ lt[z]) == (mask ^ lt[z ^ right]), "translated graph")
+        check(masks == Counter({i: r for i in range(M)}), "uniform compressed mask")
+
+
+def check_parameters():
+    """Independent integer and rational checks of the bounds in the text."""
+    for n in range(2, 257):
+        for s in range(1, n):
+            m, d = n - s, (n + s - 1) // s
+            a = (n + d - 1) // d
+            j, b = d * a - n, s - a
+            check(0 <= j < a <= s and j < d, "integer selector")
+            check(n + j + b + m == 2*n - a + j <= 2*n - 1, "projected key")
+            kappa = min(1 << b, (m + j + b - 1) // b) if b else 1
+            if m == 1:
+                check(d == 2 and kappa <= 2, "one-bit comparison")
+            check(3*n + 2*max(m, s) - s == 2*n + m + 2*max(m, s),
+                  "linear phase saving")
+            if s >= 3:
+                check(10 * 8 + 1 == 9**2 and ((1 << (s-3)) << m) == 1 << (n-3),
+                      "short public list")
+    # sqrt(2)>24/17 and sqrt(198)<15, with strict integer tests.
+    check(Q(24, 17)**2 < 2 and Q(9, 8) + 4 / (Q(24, 17)-1) < 11,
+          "sharpened Schur sum")
+    check(2 * 11 * Q(9, 2) == 99, "squared tail cost")
+    subtotal = 10 + 2*(35+3) + 99 + Q(1, 2) + Q(5*99, 2) + 5*60
+    check(subtotal == 733 and (2*374 - subtotal)**2 > 198, "comparison constant")
+    check(2 - 3*(Q(1, 8) + Q(4, 32)) == Q(5, 4) and 347**2 > 3*200**2,
+          "support constant 512")
+    check(5 + 5 <= 10 and 18 < 5**2 and 4*10 == 40 and 16*10 == 160,
+          "positive comparison rank constants")
+    check(25 + 1 + 5 + 24 + 2*(78 + 7 + 48) == 321, "terminal agreement costs")
+    check(2*321 + Q(100, 1000) < 4*1000, "advantage after error propagation")
+    print("Integer selector, key counts and comparison constants passed.")
 
 
 def main():
@@ -3154,6 +3913,9 @@ def main():
     )
     if parser.parse_args().require_numpy and np is None:
         parser.error("NumPy is required for the requested matrix tests.")
+    print("Successive Pauli measurements and the coupled terminal blocks")
+    check_successive_measurements()
+    check_parameters()
     check_shared_form()
     tables = check_quadrics()
     if np is not None:
