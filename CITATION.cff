@@ -1,7 +1,7 @@
 cff-version: "1.2.0"
-message: "Please cite this archive when using the manuscript or the verification program."
+message: "Please cite version 2.0.0 of the manuscript and software. The DOI identifies the series. The SHA-256 digest identifies this distribution."
 type: software
-title: "Linear-Key Unclonable Encryption in the Commuting-Operator Model"
+title: "Linear-Key Information-Theoretic Unclonable Encryption for Commuting Operators"
 authors:
   - family-names: "Peng"
     given-names: "Qian"
@@ -10,12 +10,20 @@ authors:
   - family-names: "Wu"
     given-names: "Peiwei"
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "1.0.0"
+version: "2.0.0"
 date-released: "2026-12-31"
+identifiers:
+  - type: doi
+    value: "10.5281/zenodo.25827140"
+    description: "Zenodo series DOI covering all versions."
+  - type: other
+    value: "sha256:298cea8069e25ef98cb742c3dc70b03ca32760275fed688fce562e713fe2cc00"
+    description: "SHA-256 of the five checksum lines for .zenodo.json, LICENSE, main.pdf, main.tex and verify.py, in that order with LF endings."
 repository-code: "https://github.com/zxcipo753/linear-key-commuting-operator-unclonable-encryption"
-license: "CC-BY-4.0"
+license: "MIT"
 keywords:
   - "unclonable encryption"
   - "commuting operators"
   - "information-theoretic security"
-  - "unitary designs"
+  - "quantum cryptography"
+  - "classical key length"
