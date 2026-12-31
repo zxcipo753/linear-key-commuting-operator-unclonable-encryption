@@ -15,6 +15,7 @@
 \widowpenalty=8000
 \displaywidowpenalty=8000
 \newtheorem{theorem}{Theorem}
+\newtheorem{corollary}{Corollary}
 \newtheorem*{criterion}{Comparison principle}
 \newtheorem{lemma}[theorem]{Lemma}
 \newtheorem{proposition}[theorem]{Proposition}
@@ -53,33 +54,42 @@
 \allowdisplaybreaks[1]
 
 \title{Linear-Key Information-Theoretic\\Unclonable Encryption for Commuting Operators}
-\author{Qian Peng\thanks{Corresponding author. Email: \texttt{qianpeng@student.unimelb.edu.au}}\and Peiwei Wu}
-\date{December 31, 2026}
+\author{Qian Peng\thanks{Corresponding author. \href{mailto:qianpeng@student.unimelb.edu.au}{qianpeng@student.unimelb.edu.au}.}\and Peiwei Wu}
+\date{2026-12-31}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-How many secret bits does it take to encrypt \(m\) classical bits into
-\(n\) qubits if two receivers must split one ciphertext before learning
-the entire key? Put \(s=n-m\) and \(w=s+1+\lceil\log_2(n+1)\rceil\).
-For every \(1\le m<n\) we give a uniform polynomial-time scheme using
-\(n+O(w[1+\logp(n/w)]^3)\) independent fair key bits. Recovery and
-secrecy are perfect. The advantage of jointly distinguishing any
-prescribed pair is at most \(1000\,2^{-s/2}\) for commuting receivers
-on arbitrary Hilbert spaces. Perfect recovery alone forces advantage
-\(\Omega(2^{-s/2})\) and, at this scale as \(s\to\infty\), at least
-\(n-O(1)\) key bits. Thus the leading key coefficient is optimal
-when \(s=o(n)\) tends to infinity.
+How many fresh secret bits suffice to encrypt \(m\) classical bits into
+\(n\) qubits when two receivers must split one ciphertext before
+learning the entire key? We bound their joint distinguishing advantage
+\(\eps\) for arbitrary commuting measurements on any Hilbert space.
+A single frame of commuting Paulis uses exactly \(n\) key bits,
+including the message mask, and gives
+\(\eps\le 3\cdot 2^{-(\lceil n/2\rceil-3m)/4}\).
+This decays exponentially at every fixed rate below \(1/6\).
+A global second-moment estimate extends the range to rates below
+\(1/4\) with a larger constant.
+At \(n=10m\) a different choice in the same family uses \(9m\) bits and gives
+\(\eps\le 3\cdot 2^{-m/4}\). Packing disjoint Pauli labels gives
+\(\eps\le 2\cdot 2^{-(\ell-n-2m)/3}\) for \(n+2m<\ell\le 2n\).
+The short-key proof keeps the common syndrome in the joint score
+and controls the cost of repairing a projected operator row by
+duality in the commutant.
 
-A global second-moment comparison costs at least \(3n/2-O(1)\) bits.
-We instead measure successive short strings of commuting Paulis, repair
-a common operator row on the two message paths after each outcome,
-and reserve a third moment for the remaining \(O(w)\) qubits.
-At fixed message rate \(\alpha\), a separate construction on an
-elliptic quadric gives \((2-1/d)n+O_\alpha(1)\) bits for
-\(d=\lceil1/(1-\alpha)\rceil\), including \(3n/2+O(1)\) through
-rate one half.
+For \(s=n-m\), perfect recovery forces \(\eps=\Omega(2^{-s/2})\)
+and, at this scale, at least \(n-O(1)\) key bits as \(s\to\infty\).
+Successive Pauli measurements attain this scale with
+\(n+O(w[1+\logp(n/w)]^3)\) bits for \(w=s+1+\lceil\log_2(n+1)\rceil\),
+hence with \((1+o(1))n\) bits when \(s=o(n)\).
+If any positive exponential rate suffices, maximally mixed padding
+gives \(\ell\le\lfloor cn\rfloor\) for every fixed
+\(0<\alpha<c\le1\) and \(m=\lfloor\alpha n\rfloor\) at large \(n\).
+The infimum key rate is then \(\alpha\), and it is unattainable
+with a fixed positive exponent.
+All these schemes are uniform polynomial time, recover perfectly
+and have mean ciphertext \(I/2^n\) for each message.
 \end{abstract}
 
 \section{Introduction}
@@ -89,7 +99,11 @@ together with probability \(1/2\). If one keeps the ciphertext intact,
 perfect recovery lets that receiver win with certainty once the key
 arrives. The question is how much the two can gain \emph{jointly}
 when they must divide the ciphertext first. We count every fresh
-secret bit, including the randomness that selects the encoding basis.
+secret bit, including the randomness that selects the encoding basis
+and the mask that conceals the message. Two targets lead to different
+key counts. One asks for the best exponent permitted by the ciphertext
+dimension. The other asks how short the key can be while the advantage
+still decays exponentially at a fixed positive message rate.
 
 Fix integers \(1\le m<n\) and use binary logarithms. Write
 \[
@@ -105,6 +119,7 @@ classical key and must all return the challenge bit. Write
 model and receiver count. In the commuting-operator model \(\qc\),
 effects of different receivers commute across all keys.
 Section~\ref{sec:game} gives the precise experiment.
+Table~\ref{tab:rates} summarizes the constructions.
 
 \begin{theorem}[Successive Pauli measurements]\label{thm:successive}
 For every \(1\le m<n\) there is a uniform polynomial-time scheme with
@@ -131,14 +146,15 @@ For example, \(s=\lceil\sqrt n\rceil\) costs
 in \(n\) for \(s/\log n\to\infty\).
 
 \begin{theorem}[Unconditional converses]\label{thm:lower}
-For any perfectly correct scheme with \(M\) messages, ciphertext
-dimension \(N\) and \(K\) keys of positive probability, in either the
-finite spatial model \(C_q\) or \(\qc\), for every finite \(t\ge2\),
+Consider any perfectly correct scheme with \(M\) messages, ciphertext
+dimension \(N\) and arbitrary probabilities on a finite positive-mass
+support of \(K\) keys. In either the finite spatial model \(C_q\) or
+\(\qc\), for every finite \(t\ge2\),
 \begin{equation}\label{eq:lower}
  \eps\ge\frac{\sqrt2}{12}\,2^{-s/2},\qquad
  K\ge\frac{M}{512\eps^2}\quad\text{if }\eps\le1/32 .
 \end{equation}
-The key distribution, ciphertext ranks and average ciphertexts may be arbitrary.
+The ciphertext ranks and average ciphertexts may be arbitrary.
 \end{theorem}
 
 For \(\ell\) fair bits, \(K\le2^\ell\). Thus \(\eps\le C_0\,2^{-s/2}\)
@@ -150,6 +166,72 @@ This proves optimality in order of advantage and, at high rate, in the
 leading coefficient of the key length. Exponential decay in \(n\)
 requires \(s=\Omega(n)\). Section~\ref{sec:converse} proves both
 converses using only measurements with a shared classical outcome.
+
+How much does the answer change if we ask only for some exponential
+decay in \(n\)? We can spend part of the redundancy on an independent
+register and run Theorem~\ref{thm:successive} at a higher message rate.
+
+\begin{corollary}[Arbitrary-Rate Sub-\(n\) Keys via Maximally Mixed Padding]\label{cor:padding}
+Fix \(0<\alpha<c\le1\) and put \(m=\lfloor\alpha n\rfloor\).
+There is a fixed rational \(0<\delta<1-\alpha\) such that for all
+sufficiently large \(n\) a uniform polynomial-time scheme has
+\[
+     \ell\le\lfloor cn\rfloor,\qquad
+     \eps\le1000\,2^{-\lfloor\delta n\rfloor/2}
+     \quad\text{for every finite }t\ge2\text{ in }\qc .
+\]
+It recovers perfectly, uses \(n-m\) private bits and has mean ciphertext
+\(I/2^n\) for each message. The infimum leading key coefficient for
+exponential decay in \(n\) at rate \(\alpha\) is \(\alpha\).
+\end{corollary}
+\begin{proof}
+Set \(u=\lfloor\delta n\rfloor\), \(d=m+u\) and
+\(w_d=u+1+\lceil\log_2(d+1)\rceil\).
+For fixed \(\delta>0\), \(w_d/n\to\delta\). Applying
+Theorem~\ref{thm:successive} at length \(d\) gives, for an absolute \(C\),
+\[
+  \limsup_{n\to\infty}\frac{\ell_d}{n}
+  \le \alpha+\delta+
+    C\delta\left(1+\log_2\frac{\alpha+\delta}{\delta}\right)^3 .
+\]
+The right side tends to \(\alpha\) as \(\delta\downarrow0\).
+Choose \(\delta\) so this upper bound is strictly below \(c\) and
+\(\alpha+\delta<1\).
+Then \(m<d\le n\) and \(\ell_d\le\lfloor cn\rfloor\) eventually.
+
+Append \(n-d\) independent maximally mixed qubits. With \(D=2^{n-d}\)
+the ciphertext is \(\rho^{(d)}_{kx}\otimes I_D/D\). The decoder
+ignores the suffix. The mean is \(I/2^n\), the rank at each key is
+\(2^uD=2^{n-m}\), and the private cost is \(u+(n-d)=n-m\).
+For any padded splitter \(\Phi\), the map
+\[
+  \Phi_d=(\id\otimes(\Tr_D/D))\circ\Phi,\qquad
+  \Tr\bigl(\rho^{(d)}_{kx}\Phi_d(E)\bigr)
+   =\Tr\bigl((\rho^{(d)}_{kx}\otimes I_D/D)\Phi(E)\bigr)
+\]
+is unital completely positive and preserves every joint test \(E\)
+without changing the commuting effects. Conversely a splitter on
+the active register can ignore the suffix. Thus the game values agree,
+giving the claimed bound.
+
+For uniformity, given \(n,m\) and the integer budget \(\lfloor cn\rfloor\),
+evaluate the exact count~\eqref{eq:count} for every length from \(m+1\)
+to \(n\). Take the largest length within budget. This polynomial-time
+search needs no value of \(C\) and eventually uses at least \(d\) qubits.
+If none fits at a small length, mask the computational prefix with
+\(m\) fair bits and append a maximally mixed suffix.
+
+Finally, if \(\eps\le C_0 2^{-\rho n}\) for fixed \(C_0,\rho>0\),
+Theorem~\ref{thm:lower} gives
+\(\ell\ge m+2\log_2(1/\eps)-9\ge m+2\rho n-9-2\log_2 C_0\)
+eventually. Thus the leading coefficient can approach \(\alpha\)
+only as the guaranteed exponent tends to zero.
+\end{proof}
+
+At active length \(d\) the scale is
+\(2^{-(d-m)/2}=2^{(n-d)/2}2^{-(n-m)/2}\).
+Theorem~\ref{thm:lower} on that register shows why an unbounded
+padding length precludes a constant prefactor at the full-register scale.
 
 \subsection{Other rates and finite lengths}
 
@@ -191,6 +273,117 @@ At \(n=120\), lengths \(m=60,80,90\) use \(180,200,210\) key bits,
 respectively. At small redundancy Proposition~\ref{prop:six} trades
 more bits for a smaller constant, giving \(\eps\le\sqrt{5/2}/4<1/2\)
 even at \(s=1\).
+
+\subsection{One frame with a short key}
+
+Even Theorem~\ref{thm:main} on
+\(d=\lfloor(\lfloor cn\rfloor+1)/2\rfloor\) qubits followed by padding
+gives exponential decay for \(\alpha<c/2\), since \(2d-1\le\lfloor cn\rfloor\).
+The next constructions give explicit finite exponents and
+\(O(n^2)\)-gate Clifford circuits without setting aside a linear
+fraction of the register. Each uses a single ordered family of \(m\)
+commuting Pauli checks, called a frame. The key selects the frame and
+masks the entire syndrome. Both theorems have the recovery, secrecy,
+uniformity and receiver guarantees of Theorem~\ref{thm:successive}.
+
+\begin{theorem}[Cubic Pauli frame]\label{thm:cubic}
+For \(n=2h\), \(1\le m\le h\) and \(0\le b\le h\), one can take
+\begin{equation}\label{eq:curve}
+ \ell=h+b+m,\qquad \eps\le 3\cdot 2^{-(b-2m)/4}.
+\end{equation}
+For every \(n\) and \(1\le m\le\lfloor n/2\rfloor\) one can take
+\begin{equation}\label{eq:exactkey}
+ \ell=n,\qquad \eps\le 3\cdot 2^{-(\lceil n/2\rceil-3m)/4}.
+\end{equation}
+Thus for \(m=\lfloor\alpha n\rfloor\) and every fixed
+\(0<\alpha<1/6\) the advantage is exponentially small for all
+sufficiently large \(n\). In particular, for every \(m\ge1\),
+\begin{equation}\label{eq:examples}
+ \begin{aligned}
+ n=8m,\quad s=7m,\quad \ell=n
+     &\qquad\Longrightarrow\qquad \eps\le 3\cdot 2^{-n/32},\\
+ n=10m,\quad s=9m,\quad \ell=9m=9n/10
+     &\qquad\Longrightarrow\qquad \eps\le 3\cdot 2^{-m/4}
+ \end{aligned}
+\end{equation}
+for frames constructed on all \(n\) qubits without an appended register.
+\end{theorem}
+
+\begin{theorem}[Packed Pauli frames]\label{thm:packed}
+For \(1\le m<n/2\) and every integer \(n+2m<\ell\le 2n\)
+there is a scheme with \(\ell\) independent fair key bits and
+\begin{equation}\label{eq:packed}
+                    \eps\le 2\cdot 2^{-(\ell-n-2m)/3}.
+\end{equation}
+At \(\ell=2n\) this covers every fixed rate below \(1/2\).
+\end{theorem}
+
+Table~\ref{tab:rates} compares the costs. The two global bounds there follow
+by applying the comparison principle in Section~\ref{sec:cost} to
+these same frames (Section~\ref{sec:frameglobal}). At rate \(1/10\)
+the direct and global bounds for the \(9n/10\)-bit key have exponents
+\(n/40\) and \(n/10\), respectively. The optimal exponent is \(9n/20\).
+This explains how~\eqref{eq:examples} and
+\eqref{eq:bits} can hold simultaneously.
+
+\begin{table}[tbp]
+\centering
+\caption{Key lengths and joint advantage for one ciphertext.}\label{tab:rates}
+\small
+\setlength{\tabcolsep}{2pt}
+\renewcommand{\arraystretch}{1.24}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lll@{}}
+\hline
+Construction and range & Fair key bits \(\ell\) & Upper bound on \(\eps\) \\
+\hline
+Cubic, \(n=2h\), \(m,b\le h\) & \(h+b+m\) & \(3\cdot 2^{-(b-2m)/4}\) \\
+\quad Exact length, \(m\le n/2\) & \(n\) & \(3\cdot 2^{-(\lceil n/2\rceil-3m)/4}\) \\
+\quad \(n=8m\) & \(n\) & \(3\cdot 2^{-n/32}\) \\
+\quad \(n=10m\) & \(9n/10\) & \(3\cdot 2^{-n/40}\) \\
+\quad Global bound, \(m\le n/2\) & \(n\) & \(374\sqrt{3/2}\cdot 2^{-(\lceil n/2\rceil-2m)/2}\) \\
+Packed, \(m<n/2\) & \(n+2m<\ell\le2n\) & \(2\cdot 2^{-(\ell-n-2m)/3}\) \\
+\quad Global bound & same range & \(374\cdot 2^{-(\ell-n-m)/2}\) \\
+\hline
+Mixed padding, \(0<\alpha<c\le1\) & \(\le\lfloor cn\rfloor\) & \(1000\cdot 2^{-\lfloor\delta n\rfloor/2}\) \\
+\hline
+Successive measurements & \(n+O(w[1+\logp(n/w)]^3)\) & \(1000/\sqrt r\) \\
+Shared trace form & \(2n-1\) & \(\min\{\sqrt{1+6/r}/4,374\sqrt{2/r}\}\) \\
+Elliptic quadric & \(2n-a+j\) & \(374\sqrt{\kappa/r}\) \\
+\quad Fixed rate \(\alpha\) & \((2-1/d_\alpha)n+O_\alpha(1)\) & \(O_\alpha(1/\sqrt r)\) \\
+Compressed phase & \(2n+m+2\max\{m,s\}\) & \(\min\{\sqrt{1+3/r}/4,5/(2\sqrt r)\}\) \\
+\hline
+Public list, \(t\ge N/2\) & \(n\) & \(\sqrt{11/r}\) \\
+Public list, \(s\ge3,\ t\ge N/16\) & \(n-3\) & \(9/\sqrt r\) \\
+\hline
+\end{tabular*}
+\par\smallskip
+\begin{minipage}{\linewidth}
+\footnotesize
+Every row includes all secret masks, uses \(s\) private coins and
+assumes \(t\ge2\). Cap all bounds at \(1/2\). The padding row uses
+\(m=\lfloor\alpha n\rfloor\) and \(\delta\) from Corollary~\ref{cor:padding}
+for sufficiently large \(n\). See Theorem~\ref{thm:main} for the sharper
+one-bit bound and Theorem~\ref{thm:quadric} for \(a,j,\kappa,d_\alpha\).
+Proposition~\ref{prop:six} also permits \(5n-s\) and \(6n-s\) bits.
+The public lists (Proposition~\ref{prop:list}) have an additional
+receiver threshold and no polynomial efficiency guarantee.
+\end{minipage}
+\end{table}
+
+\paragraph{Why keep the common syndrome?}
+For a fixed pair, \(m-1\) independent parity checks have the same
+value under either message. Both receivers can adapt to them when
+they see the key. Section~\ref{sec:frame} gives an example where
+isolating the common contribution leaves exactly \(1/4\), all of
+which cancels in the joint score. To preserve that cancellation we
+split the support weight between the two test vectors and repair
+their row bounds. A dual functional in the commutant measures the
+cost on the projected vector. This makes a one-sided character
+estimate sufficient for the cubic frame
+(Section~\ref{sec:curveproof}). For the packed frame, disjointness
+of the nonzero labels gives a direct matrix inequality, avoiding
+modular conjugation (Section~\ref{sec:packedproof}).
+Section~\ref{sec:framecircuit} implements both encoders.
 
 \subsection{Why successive measurements save key bits}
 
@@ -252,17 +445,28 @@ generators specify a label. A single-qubit axis cycle has order three,
 so a fixed number of fair bits cannot sample the full uniform law.
 These label counts give no lower bound for smaller ensembles.
 
-Ananth, Ragavan and Sahai~\cite[Theorem~4.1]{ARS26} and
-Ragavan~\cite[Theorem~5.1]{Ragavan} analyze one-bit Pauli encryption.
+Ananth, Ragavan and Sahai~\cite[Theorem~4.1]{ARS26} analyze one-bit
+Pauli encryption in a paper merging the work of Ananth and Sahai
+with that of Ragavan. We also use the separate formulation in
+Ragavan~\cite[Theorem~5.1]{Ragavan}.
 Botteron~\cite[Theorems 3.1 and 7.1]{Botteron} separates the
 anticommuting candidate from secure Pauli families.
 Coladangelo, Liu and Xie~\cite[Corollary~1.2]{CLX26} encrypt a bit
 using BB84 states and a classical bit. We use the perspective of
 quantum-to-classical randomness extraction with side information
 of Berta, Fawzi and Wehner~\cite{BFW} to control a sequence of
-measurements. A different resource, persistent quantum memory for
-signing tokens, is studied by Shmueli and Zhandry~\cite{SZ25}.
+measurements. Huang, Shmueli, Vaikuntanathan and Zhandry~\cite{HSVZ26}
+study persistent quantum memory for signing tokens. Their paper
+subsumes the earlier works of Huang and Vaikuntanathan and of
+Shmueli and Zhandry.
 Here the entire secret key is classical.
+
+The reduction to a bit for a uniform Clifford exploits a symmetry
+that a short list of frames need not have. In our setting the
+\(m-1\) common checks remain visible in the score. Successive
+measurements control them along two decoding paths, while the
+single-frame argument below weights both sides of one pairing
+by the same support projection.
 
 \section{The game and the two row norms}\label{sec:game}
 
@@ -289,8 +493,8 @@ different receivers commute even for different keys. Thus
 \]
 Finite-dimensional separate tensor factors give \(C_q\).
 A randomized prior choice of pair with retained side information is
-covered by conditioning before the fresh challenge. Only a single
-ciphertext is supplied. Botteron et al.~\cite[equation~(16)]{BotEt}
+covered by conditioning before the fresh challenge. The splitter receives exactly one
+ciphertext. Botteron et al.~\cite[equation~(16)]{BotEt}
 used cross-key commutation in a relaxation for their one-bit candidate.
 
 Write \(\win^{(12)}\) for the probability that receivers 1 and 2
@@ -381,7 +585,9 @@ containing the respective observations. For any coordinate count \(D\) and \(w\i
 \end{equation}
 where \(e\) ranges over positive integers. Define \(\cn\) using \(\C\).
 A common contraction in \(\B\) on every component cannot increase
-\(\bn\). The corresponding assertion holds for \(\C,\cn\).
+\(\bn\), by left multiplication on the rows. A contraction in
+\(\C\) passes through the rows and contracts \(\xi\).
+The exchanged assertions hold for \(\cn\).
 A scalar contraction between coordinate spaces preserves either
 row bound. Indeed it acts on the horizontal concatenation by right
 multiplication by its transpose tensored with an identity.
@@ -422,8 +628,8 @@ side is \(a^2\norm{\sum_i A_{ii}}\), by taking the supremum over vector states.
 Rescaling in the supremum contradicts strict negativity. A positive block matrix with
 zero diagonal sum is zero. Compactness gives all constraints at once.
 
-Let \([z]\) denote the class of \(z\) in the Hilbert space obtained
-from \(\sigma(z^*z)\). Left multiplication is a bounded star
+Let \([z]\) denote the class of \(z\) in the GNS Hilbert space
+obtained by completing the quotient for \(\sigma(z^*z)\). Left multiplication is a bounded star
 representation. Applying~\eqref{eq:dominate} to \(A_{ij}=z_i^*z_j\)
 gives \(\norm{\sum_i z_i w_i}^2\le\sum_i\sigma(z_i^*z_i)\).
 Thus \(U_i[z]=zw_i\) form a contractive row of intertwiners. Stacking
@@ -639,6 +845,11 @@ require
  \sum_{G'\ {\rm earlier}} 2^{|G\cap G'|}
                         \le 3\,\#\{G'\ {\rm earlier}\}.
 \end{equation}
+This is a weak design in the sense of Raz, Reingold and
+Vadhan~\cite{RRV}, with the bound imposed at each prefix
+(see also~\cite[Definition~4.1]{DPVR}). We give the count here
+and then use it to control the span of earlier Pauli labels after
+conditioning on the cells outside \(G\).
 Uniform independent choices in each column give expectation
 \((1+1/L)^L<3\) per earlier graph. Deterministically choose a cell
 minimizing the conditional expectation at each step, breaking ties in
@@ -2261,30 +2472,840 @@ Dependence of the estimate on the rate is real. At \(n=2k\) and
 Theorem~\ref{thm:main} gives a length-independent prefactor for
 every pair of lengths.
 
-\section{Scope and open questions}
+\section{One shared frame and the common syndrome}\label{sec:frame}
 
-Theorem~\ref{thm:successive} and~\eqref{eq:bits} determine the leading
-key coefficient for two receivers when \(s=o(n)\) tends to infinity.
-The same upper bound holds for any finite number of receivers.
-The exact \(n\)-bit count in Appendix~\ref{sec:many} has a different
-status. It is an existence result for many receivers with no polynomial
-bound on the public description or its synthesis.
+We now prove Theorems~\ref{thm:cubic} and~\ref{thm:packed}.
+Both use the same encryption rule. Their proofs differ in how they
+control the change of a row under the common syndrome projection.
+We first isolate the part of the argument that only uses the row
+duality of Section~\ref{sec:duality}.
 
-At constant rate, \(s=\Theta(n)\), the best leading coefficient in
-the game remains open. A uniform \(n+O(s)\) bound with an absolute
-overhead constant across rates, including rates arbitrarily close to
-one, would sharpen~\eqref{eq:high}. At any single fixed rate, writing
-a linear bound as \(n+O_\alpha(s)\) is automatic. We do not know
-whether \(n+o(n)\) bits suffice at every fixed rate with the optimal
-order of advantage. Reusable, multi-ciphertext UE-IND in the plain
-model also remains open. All information-theoretic results here use
-one fresh key for one ciphertext.
+\subsection{The signed words and the score}
+
+Write \(D_z\) for the Hermitian Pauli of label \(z\) in the convention
+of Section~\ref{sec:sampler}. A seed \(\nu\) specifies \(m\) commuting
+generators \(D_{z_1},\ldots,D_{z_m}\) with independent binary labels.
+For \(a\in\F_2^m\) put
+\[
+ z(\nu,a)=\sum_j a_j z_j,\qquad
+ W_{\nu,a}=\prod_j D_{z_j}^{a_j},\qquad
+ Q_{\nu,y}=\frac1M\sum_a(-1)^{a\cdot y}W_{\nu,a}.
+\]
+The product \(W_{\nu,a}\) includes its sign. Expanding the commuting
+spectral projections shows that \(Q_{\nu,y}\) projects onto the joint
+eigenspace with eigenvalues \((-1)^{y_j}\). Only the empty product
+has nonzero trace. Thus the \(Q_{\nu,y}\) partition \(I\) into
+projections of rank \(r=N/M\).
+
+The full key is \(k=(\nu,e)\), where \(e\) is an independent uniform
+\(m\)-bit mask. Encrypt \(x\) as \(Q_{\nu,x+e}/r\). Reading the
+syndrome and adding \(e\) recovers \(x\), and averaging over \(e\)
+alone gives \(I/N\). Fix a pair \(x,x+d\) with \(d\ne0\) and write
+\(y=x+e\), \(R_0=M/2\). Suppress the seed in the words. In the
+notation of~\eqref{eq:blocks},
+\begin{equation}\label{eq:framewords}
+ \begin{aligned}
+ P&=R_0(Q_{\nu,y}+Q_{\nu,y+d})^\tp,\qquad 0\le P\le R_0 I,\qquad \E P=I,\\
+ A&=\sum_{a\cdot d=1}(-1)^{a\cdot y}W_a^\tp,\qquad
+ F=P-I=\sum_{\substack{a\ne0\\a\cdot d=0}}(-1)^{a\cdot y}W_a^\tp .
+ \end{aligned}
+\end{equation}
+There are \(j_A=R_0\) odd words and \(j_F=R_0-1\) nonzero even
+words. Each even word tests a parity common to the two messages.
+From now on \(\E\) includes the seed and mask unless subscripted.
+
+Write \(B,C\) for the two key-dependent contractions of
+Section~\ref{sec:game}, acting in the mutual commutants \(\B,\C\).
+With identity ampliations implicit, the operator in~\eqref{eq:game}
+is \(\G=\E D\) for
+\begin{equation}\label{eq:framescore}
+ D=P(BC-I)+A(B+C),\qquad D\le2AC,\qquad D\le2AB .
+\end{equation}
+Indeed \(\E P=I\), and
+\[
+ 2AC-D=\tfrac12\big[(P+A)(I-B)(I+C)+(P-A)(I+B)(I-C)\big]\ge0
+\]
+by commutation and \(P\pm A\ge0\). Exchange the receivers for the other
+inequality. The splitter enters only through the state in~\eqref{eq:game}.
+
+\subsection{An isolated residual of one quarter}\label{sec:quarter}
+
+For one bit \(P=I\), and the aligned split of Lemma~\ref{lem:aligned}
+makes \(\re\ip q{(BC-I)p}\le0\) by duality. For \(m\ge2\) dropping
+that term would leave \(\re\E\ip q{FBCp}\). The following example
+gives exactly \(1/4\) for every frame distribution on an even number
+of qubits.
+
+Write \(N=L^2\) and route the two halves of the input to two
+\(L\)-dimensional registers. The state in~\eqref{eq:game} is represented by
+\[
+ v=\frac1L\sum_{i,j=1}^L\ket{i,j}\otimes\ket i_B\otimes\ket j_C .
+\]
+For the row norms we may take the full matrix algebra on the first
+receiver and its commutant on the second. They contain all the
+respective decisions. In~\eqref{eq:row} take width one,
+\(\xi=L^{-1/2}\sum_j\ket{j,j}\) and
+\(X_{ij}=L^{-1/2}\ket i\langle j\rvert\otimes I\).
+Then \(\sum_{i,j}X_{ij}X_{ij}^*=I\) and \(X_{ij}\xi=\ket{i,j}/L\).
+The other half gives the corresponding representation over \(\C\).
+Duality and \(\norm v=1\) force \(\bn(v)=\cn(v)=1\).
+In particular \(p=q=v/2\) is the minimizing split, since
+\[
+ \norm{v-z}^2+\bn(z)^2\ge
+       |1-\ip v z|^2+|\ip v z|^2\ge\tfrac12 .
+\]
+
+Fix a nonzero \(a\) with \(a\cdot d=0\). At each key take the local
+Hermitian Pauli factors of \((-1)^{a\cdot y}W_a\) as \(B,C\),
+putting the overall sign on one factor. We have
+\(\ip v{(Y\otimes T)v}=N^{-1}\Tr(Y^\tp T)\). Exactly one word in
+\(F\) matches \(BC\), and both \(F\) and \(BC\) are traceless. Hence,
+at every key,
+\begin{equation}\label{eq:quarter}
+ \ip q{FBCp}=\tfrac14,\qquad
+ \ip q{(BC-I)p}=-\tfrac14,\qquad
+ \ip q{P(BC-I)p}=0 .
+\end{equation}
+Multiplying both decisions by the same independent fair sign
+preserves the product and cancels both linear terms on average.
+The resulting success probability is \(1/2\). The quarter measures
+the cancellation lost by separating two terms in the proof.
+
+\subsection{Row bounds with an adjustable column bound}\label{sec:framefactor}
+
+Fix a unit vector \(v\) before sampling the key. Use the GNS
+construction and polar decomposition in Lemma~\ref{lem:duality}
+and the minimizing split in Lemma~\ref{lem:aligned}. Write
+\(h_0=\bn(p)=\cn(q)\), so
+\[
+ v=p+q,\qquad \ip q p=h_0^2,\qquad
+ k_p^2=h_0^2+\norm p^2,\quad k_q^2=h_0^2+\norm q^2,\quad
+ k_p^2+k_q^2=1 .
+\]
+Take an attaining representation \(p_i=X_i\xi\) of width \(e_X\).
+For \(\kappa\ge1\) form \(T_X=I+\kappa^{-1}\sum_i X_i^*X_i\) and
+replace \(X_i,\xi\) by \(X_iT_X^{-1/2},T_X^{1/2}\xi\).
+The vector \(p\) is unchanged. In the new notation,
+\begin{equation}\label{eq:framebounds}
+ \sum_iX_iX_i^*\le I,\qquad
+ \sum_iX_i^*X_i\le\kappa I,\qquad
+ \norm\xi^2=h_0^2+\norm p^2/\kappa .
+\end{equation}
+Indeed \(T_X^{-1}\le I\), the new column square is
+\(\kappa(I-T_X^{-1})\), and the extra squared norm is
+\(\kappa^{-1}\sum_i\norm{X_i\xi}^2\) in the original representation.
+Use \(q_i=Y_i\zeta\) of width \(e_Y\) in the same way. These
+factorizations depend on \(v,\kappa\) alone. We use \(\kappa=1\)
+for the linear terms and choose it separately for the product.
+
+Write \(X_{\rm h}=[X_1\ \cdots\ X_N]\) and
+\(X_{\rm v}=(X_1,\ldots,X_N)^\tp\) for the horizontal and vertical
+arrangements of the rows, with the latter denoting stacking without transposing individual entries.
+For \(\widetilde p=P^{1/2}p\), put
+\(\widetilde X_i=\sum_j(P^{1/2})_{ij}X_j\), so that
+\(\widetilde p_i=\widetilde X_i\xi\). The excess in the row square is
+\begin{equation}\label{eq:frameexcess}
+ \begin{aligned}
+ \sum_i\widetilde X_i\widetilde X_i^*&=\sum_i X_iX_i^*+H_X,\\
+ H_X&=\sum_{j,l} F_{lj} X_jX_l^*
+       =\Tr_N(FG)=X_{\rm h} F^\tp X_{\rm h}^*,\qquad G_{jl}=X_jX_l^* .
+ \end{aligned}
+\end{equation}
+The order of the indices follows from
+\(\sum_i(P^{1/2})_{ij}\overline{(P^{1/2})_{il}}=P_{lj}\).
+The reversed Gram block \(G=X_{\rm v}X_{\rm v}^*\) satisfies
+\(0\le G\le\kappa I\) and \(\Tr_N G\le I\) by~\eqref{eq:framebounds}.
+Here and below \(\Tr_N\) sums the physical matrix diagonal.
+
+For any \(D'\in\B\) with \(D'\ge0,\ D'\ge H_X\), set
+\(E_X=(I+D')^{-1/2}\) and \(p^\circ=E_X\widetilde p\).
+Then \(\sum_i E_X\widetilde X_i\widetilde X_i^* E_X\le I\).
+By \(0\le E_X\le I\) and \((I-E_X)^2\le D'\),
+\begin{equation}\label{eq:framerepair}
+ \bn(p^\circ)\le\norm\xi,\qquad \norm{p^\circ}\le\norm{\widetilde p},
+ \qquad \norm{\widetilde p-p^\circ}^2\le\ip{\widetilde p}{D'\widetilde p}.
+\end{equation}
+Use the same construction over \(\C\) for \(\widetilde q=P^{1/2}q\).
+The task is to make the last cost small on average. For example,
+when \(m=2\) the fluctuation \(F\) is a single signed Pauli. Even a
+row of norm one can have squared norm two after projection and
+rescaling. Its worst-case norm says little about the mass of the
+part that changes.
+
+\subsection{Combining the linear and joint estimates}\label{sec:framecombine}
+
+We record the step common to both proofs. Suppose the linear terms obey
+\begin{equation}\label{eq:framelin}
+ \E|\ip p{ACp}|\le a_{\rm d} k_p^2,\qquad
+ \E|\ip q{ABp}|\le a_{\rm o} k_p k_q
+\end{equation}
+and the exchanged bounds with \(p,q\) and \(B,C\) interchanged.
+For the product suppose that for every \(\epsilon_0>0\) the two
+repairs satisfy~\eqref{eq:framerepair} and
+\begin{equation}\label{eq:framerisk}
+ \E\norm{\widetilde p-p^\circ}^2\le\delta_\kappa^2\norm p^2+\epsilon_0,
+ \qquad
+ \E\norm{\widetilde q-q^\circ}^2\le\delta_\kappa^2\norm q^2+\epsilon_0 .
+\end{equation}
+The constants must be independent of \(v\) and the pair. Then
+\begin{equation}\label{eq:framecombine}
+             \eps\le\tfrac12(a_{\rm d}+a_{\rm o}+\delta_\kappa)
+                                      +\frac1{4\kappa}.
+\end{equation}
+
+Indeed \(\E\norm{\widetilde p}^2=\norm p^2\) and likewise for \(q\).
+Cauchy--Schwarz bounds the expected absolute change in
+\(\ip{\widetilde q}{BC\widetilde p}\) on replacing both vectors by
+\[
+ 2\delta_\kappa\norm p\norm q+\sqrt{\epsilon_0}(\norm p+\norm q)
+                 \le\delta_\kappa+\sqrt{2\epsilon_0}.
+\]
+Pointwise, using row duality and~\eqref{eq:framebounds},
+\[
+ \begin{aligned}
+ |\ip{q^\circ}{BCp^\circ}|
+ &\le \cn(Cq^\circ)\bn(Bp^\circ)\\
+ &\le\sqrt{(h_0^2+\norm p^2/\kappa)(h_0^2+\norm q^2/\kappa)}
+ \le h_0^2+\frac1{2\kappa}.
+ \end{aligned}
+\]
+The negative term contributes
+\(-\re\E\ip{\widetilde q}{\widetilde p}=-h_0^2\).
+It follows that
+\begin{equation}\label{eq:framejoint}
+ \re\E\ip q{P(BC-I)p}
+       \le\delta_\kappa+\frac1{2\kappa}+\sqrt{2\epsilon_0}.
+\end{equation}
+This is the cancellation seen in~\eqref{eq:quarter}.
+
+Use \(D\le2AC\) on \(p\) and \(D\le2AB\) on \(q\).
+The diagonal and mixed linear terms in the expansion on \(p+q\)
+cost at most
+\(2a_{\rm d}(k_p^2+k_q^2)+4a_{\rm o}k_p k_q\le2(a_{\rm d}+a_{\rm o})\).
+Adding twice~\eqref{eq:framejoint} gives a scalar bound on
+\(\ip v{\G v}\). For this fixed \(v\), first let
+\(\epsilon_0\downarrow0\). The left side is independent of all
+choices of majorants. Only now, since the resulting bound holds for
+every unit vector, pass to the operator inequality
+\[
+ \G\le \big[2(a_{\rm d}+a_{\rm o}+\delta_\kappa)+1/\kappa\big] I .
+\]
+A faithful representation reflects order on the matrix algebra of
+observations. Thus~\eqref{eq:game} proves~\eqref{eq:framecombine}
+even if the splitter state has no normal extension to the von Neumann
+closure. Dropping all but two receivers gives the stated bound for
+every finite \(t\ge2\).
+
+\section{A one-sided estimate for the cubic frame}\label{sec:curveproof}
+
+Assume that for each \(a\ne0\) the random label of \(W_{\nu,a}\)
+satisfies the one-sided character bound
+\begin{equation}\label{eq:framebias}
+       \E_\nu(-1)^{[u,z(\nu,a)]}\le\beta\quad (u\ne0),\qquad \beta\ge0 .
+\end{equation}
+We will show that the following constants work in
+\eqref{eq:framelin} and~\eqref{eq:framerisk}.
+\begin{equation}\label{eq:frametarget}
+ a_{\rm d}=\sqrt{R_0(\beta+1/N)},\quad a_{\rm o}=\sqrt2\,a_{\rm d},\quad
+ \delta_\kappa=[R_0(R_0-1)(\beta+\kappa/N)]^{1/4}.
+\end{equation}
+The point of the one-sided hypothesis is that a large negative
+eigenvalue of a Pauli conjugation average can simply be discarded
+in an upper bound for a quadratic form. To do this with noncommuting
+operator entries we need a positive pairing that also recovers
+the original vector state.
+
+\subsection{The Tomita pairing}\label{sec:framepair}
+
+Let \(\mathcal A\) be a von Neumann algebra on a Hilbert space
+\(\mathcal L\) with vector \(\eta\ne0\). For pairings between
+\(\mathcal A\) and \(\mathcal A'\), we may reduce to a cyclic
+separating vector. Let \(e,f\) project onto
+\(\overline{\mathcal A'\eta},\overline{\mathcal A\eta}\), respectively.
+Then \(e\in\mathcal A,\ f\in\mathcal A'\) and \(e\eta=f\eta=\eta\).
+On \(ef\mathcal L\) use the restrictions of \(e\mathcal A e\)
+and \(f\mathcal A'f\). Each has cyclic vector \(\eta\), since,
+for example, \(\overline{e\mathcal A e\eta}=ef\mathcal L\).
+They commute, so \(\eta\) separates the first. For \(a\in\mathcal A\)
+and \(b'\in\mathcal A'\),
+\[
+ \ip\eta{(eae)(fb'f)\eta}=\ip\eta{ab'\eta}.
+\]
+These compressions preserve positivity, norm upper bounds for
+positive blocks and partial trace inequalities. We compress each
+block before using the pairing. The zero vector is immediate.
+
+By the Tomita conjugation theorem~\cite{Hiai}, the closure of
+\(a\eta\mapsto a^*\eta\) in this representation has polar decomposition
+\(J\nabla^{1/2}\), where \(J\) is an antiunitary involution fixing
+\(\eta\) and carrying the first algebra onto its commutant. Define
+\begin{equation}\label{eq:tomitapair}
+ s_\eta(a,b)=\ip\eta{a^*Jb^*J\eta}
+       =\ip{\nabla^{1/4}a\eta}{\nabla^{1/4}b\eta}.
+\end{equation}
+Indeed \(Jb^*J\eta=\nabla^{1/2}b\eta\). Thus \(s_\eta\) is positive
+semidefinite,
+\(s_\eta(a,a)\le\norm{a\eta}\norm{a^*\eta}\), and
+\(s_\eta(a,Jb'^*J)=\ip\eta{a^*b'\eta}\).
+
+For blocks set \(\mathcal S_\eta(G,H)=\sum_{ij}s_\eta(G_{ij},H_{ij})\).
+Besides Cauchy--Schwarz we have
+\begin{equation}\label{eq:tomitapos}
+ \mathcal S_\eta(G,H)\ge0\quad(G,H\ge0),\qquad
+ \mathcal S_\eta(G,G)\le\ip\eta{(\Tr_N G^2)\eta}\quad(G=G^*).
+\end{equation}
+For the first assertion place \(G\) on the first of two physical
+matrix indices and \((JH_{ij}J)_{ij}\) on the second, with a common
+auxiliary space. The latter is positive by conjugation with the
+antiunitary acting as \(J\) on each component. These positive
+operators commute. Their product on
+\(\sum_i\ket{i,i}\otimes\eta\) has quadratic form
+\(\sum_{ij}\ip\eta{G_{ij}JH_{ij}J\eta}=\mathcal S_\eta(G,H)\)
+by interchanging \(i,j\). For the second assertion sum the scalar
+estimate and use \(2xy\le x^2+y^2\) and \(G_{ij}^*=G_{ji}\).
+
+\subsection{Block variance with an adjustable bound}
+
+Fix \(0\le G\le\kappa I\) in \(M_N(\mathcal A)\) with
+\(\Tr_N G\le I\), independently of the key. Put
+\(G_z=\Tr_N(D_z G)\) and \(f(z)=s_\eta(G_z,G_z)\).
+The \(G_z\) are self-adjoint. The expansion
+\(G=N^{-1}\sum_z D_z\otimes G_z\) gives
+\begin{equation}\label{eq:framefourier}
+ \widehat f(u)=\frac1{N^2}\sum_z(-1)^{[u,z]}f(z)
+              =\frac1N\mathcal S_\eta(G,D_u G D_u)\ge0 .
+\end{equation}
+Here the physical trace is unnormalized. By Fourier inversion the
+coefficients sum to \(f(0)\le\norm\eta^2\).
+By~\eqref{eq:tomitapos} and \(G^2\le\kappa G\),
+\(\widehat f(0)\le(\kappa/N)\norm\eta^2\).
+Multiplying the nonnegative coefficients by the character averages
+in~\eqref{eq:framebias} gives
+\(\E_\nu f(z(\nu,a))\le(\beta+\kappa/N)\norm\eta^2\)
+for every \(a\ne0\).
+
+For \(L=A,F\) or either transpose write \(H_L=\Tr_N(LG)\) and use
+the corresponding word count \(j_L\) of~\eqref{eq:framewords}.
+Since \(D_z^\tp=\pm D_z\), every coefficient acquires at most a
+sign. The uniform mask kills the cross terms for distinct words and
+the signs disappear from the diagonal. Thus
+\begin{equation}\label{eq:framevar}
+       \E s_\eta(H_L,H_L)\le j_L(\beta+\kappa/N)\norm\eta^2 .
+\end{equation}
+All that is used here is the upper character bound averaged over
+each nonempty word set for each \(d\). Both the block and the vector
+are fixed throughout this averaging.
+
+\subsection{The two linear estimates}\label{sec:framelinear}
+
+Take \(\kappa=1\) in~\eqref{eq:framebounds}. Work on the width
+space \(\HH^{e_X}\) with \(\mathcal A=M_{e_X}(\B)\), \(\eta=\xi\).
+The block \(G_{ij}=X_i^*X_j\) is \(X_{\rm h}^*X_{\rm h}\), a positive
+contraction with \(\Tr_N G\le I\). Moving \(C\) through the entries,
+\[
+ \ip p{ACp}=\ip\xi{\Tr_N(A^\tp G) C\xi}.
+\]
+The diagonal action of \(C\) belongs to \(\mathcal A'\).
+Cauchy--Schwarz in~\eqref{eq:tomitapair}, the bound
+\(s_\xi(JC^*J,JC^*J)\le\norm\xi^2\) and~\eqref{eq:framevar}
+give the first estimate of~\eqref{eq:framelin} with
+\(a_{\rm d}\) as in~\eqref{eq:frametarget}.
+
+For the mixed term move \(B\) past the \(Y\) entries. With the two
+width indices kept separate this gives
+\begin{equation}\label{eq:framevector}
+ \ip q{ABp}=\ip{B^*\zeta}{w},\qquad
+ w_t=\sum_{i,j,l}A_{ij}X_{jl}Y_{it}^*\xi_l .
+\end{equation}
+Put \(H_{ij}=Y_iY_j^*\), acting diagonally on \(\HH^{e_X}\) in the
+commutant. This block is another positive contraction with
+\(\Tr_N H\le I\), using both bounds for \(Y\). For \(L=A^\tp\),
+expansion of the square gives
+\begin{equation}\label{eq:framemixed}
+ \norm w^2=\sum_{i,j}\ip\xi{(LGL)_{ij}H_{ij}\xi}
+          =\mathcal S_\xi(LGL,K),\qquad K_{ij}=JH_{ij}J .
+\end{equation}
+Indeed the coefficient on \(G_{ab}H_{ij}\) is
+\(\overline{A_{ia}}A_{jb}=L_{ia}L_{bj}\).
+In the last equality compress \(G,H\) as in
+Section~\ref{sec:framepair} and interchange \(i,j\).
+The entrywise conjugation \(K_{ij}=JH_{ij}J\) is conjugation of
+the block by the antiunitary \((v_i)_i\mapsto(Jv_i)_i\). It preserves
+the order and partial trace bounds on \(H\).
+
+On self-adjoint blocks let
+\(\mathcal Q(T,Z)=\E\mathcal S_\xi(LTL,Z)\).
+The map \(T\mapsto\E[LTL]\) is diagonal in the physical Pauli basis.
+Indeed the mask leaves exactly the \(R_0\) conjugations indexed by
+the odd words, averaged over the seed. The eigenvalue on \(I\)
+is \(R_0\), and every other eigenvalue is at most \(R_0\beta\)
+by~\eqref{eq:framebias}. The form is real symmetric, since
+\(\mathcal S_\xi\) is real on self-adjoint blocks by
+\eqref{eq:tomitapos} and the physical eigenvalues are real.
+Expanding \(T\) in Paulis and dropping negative contributions gives
+\[
+ \mathcal Q(T,T)\le\mathcal D(T):=
+ R_0\left(\frac1N s_\xi(\Tr_N T,\Tr_N T)+\beta\,\mathcal S_\xi(T,T)\right).
+\]
+Each eigenvalue multiplies a nonnegative square, so no absolute
+spectral bound is needed. The square root of \(\mathcal D\) is a
+seminorm. By~\eqref{eq:tomitapos},
+\(\mathcal D(G),\mathcal D(K)\le a_{\rm d}^2\norm\xi^2\).
+As \(\mathcal Q\) is nonnegative on pairs of positive blocks,
+\[
+ 2\mathcal Q(G,K)\le\mathcal Q(G+K,G+K)
+   \le\mathcal D(G+K)\le4a_{\rm d}^2\norm\xi^2 .
+\]
+Equations~\eqref{eq:framevector}--\eqref{eq:framemixed} now give
+\(\E|\ip q{ABp}|\le\sqrt2\,a_{\rm d}\norm\xi\norm\zeta\).
+Here \(\norm\xi=k_p,\ \norm\zeta=k_q\). Exchanging the algebras
+and taking adjoints proves the other two estimates.
+
+\subsection{Dual commutant row repair}\label{sec:dualrepair}
+
+The variance estimate concerns a fixed vector. The cost in
+\eqref{eq:framerepair} is evaluated at the changing vector
+\(P^{1/2}p\). To relate them, we transfer the dependence on \(P\)
+to a single operator in the commutant.
+
+\paragraph{The least cost of a majorant.}
+For a positive bounded functional \(\theta\) on a unital \(C^*\)-algebra
+\(\mathcal A\) and \(H=H^*\in\mathcal A\),
+\begin{equation}\label{eq:framehb}
+ g(H):=\inf_{D'\ge0,\ D'\ge H}\theta(D')
+                   =\max_{0\le\psi\le\theta}\psi(H).
+\end{equation}
+The left side is finite and sublinear on the real self-adjoint space.
+For \(T\ge0\) it satisfies \(g(-T)=0\), \(g(T)=\theta(T)\).
+Hahn--Banach gives a real linear functional dominated by \(g\)
+with equality at \(H\). Testing on \(T,-T\) shows that its complex
+extension is positive and at most \(\theta\). Conversely, any
+\(0\le\psi\le\theta\) satisfies \(\psi(H)\le\theta(D')\) for every
+feasible \(D'\). This proves~\eqref{eq:framehb}.
+
+If \(\phi(a)=\ip\eta{a\eta}\) in a concrete representation and
+\(0\le\psi\le R_0\phi\), then
+\begin{equation}\label{eq:framez}
+ \psi(a)=\ip\eta{aZ\eta},\qquad
+        Z\in\mathcal A',\qquad 0\le Z\le R_0 I .
+\end{equation}
+In fact \((a\eta,b\eta)\mapsto\psi(a^*b)\) defines a positive form
+bounded above by \(R_0\) times the inner product in form order.
+On the closed cyclic subspace the representing operator commutes
+with the left action, by \(\psi((c^*a)^*b)=\psi(a^*cb)\).
+Extend it by zero on the reducing orthogonal complement.
+Compression as in Section~\ref{sec:framepair} preserves the pairing
+and the order bounds. In particular, for the compressed operator
+on the left,
+\begin{equation}\label{eq:framezmass}
+ s_\eta(JZJ,JZJ)\le\norm{Z\eta}^2\le R_0\psi(I).
+\end{equation}
+The first inequality uses \(J\eta=\eta\) and the second uses
+\(Z^2\le R_0Z\).
+
+\paragraph{The projected functional.}
+Return to~\eqref{eq:framebounds} at arbitrary \(\kappa\ge1\).
+Represent \(\B\) diagonally on \(\HH^N\), and define
+\[
+ \phi(a)=\ip p{ap},\qquad
+ \theta_k(a)=\ip{\widetilde p}{a\widetilde p}.
+\]
+The physical weight commutes with the diagonal action, so
+\(0\le\theta_k\le R_0\phi\) and \(\E\theta_k=\phi\).
+At each key use~\eqref{eq:framehb} with \(H=H_X\) from
+\eqref{eq:frameexcess}. Denote the maximizing functional by \(\psi_k\)
+and its operator in~\eqref{eq:framez} by \(Z_k\).
+It belongs to the commutant of the diagonal representation and
+may mix the \(N\) coordinates of \(p\).
+
+There are two matrix indices here. The entries of \(G_{jl}=X_jX_l^*\)
+act diagonally on \(\HH^N\), while \(j,l\) refer to a separate
+physical matrix factor. The trace in \(H_X=\Tr_N(FG)\) contracts
+only \(j,l\), leaving the coordinates on which \(Z_k\) acts.
+Thus~\eqref{eq:framevar} applies to this fixed
+block with the fixed vector \(\eta=p\) and \(L=F\). On the other hand,
+\eqref{eq:framezmass} gives
+\[
+ \E s_p(JZ_kJ,JZ_kJ)\le R_0\E\psi_k(I)
+                 \le R_0\E\theta_k(I)=R_0\norm p^2 .
+\]
+Using Cauchy--Schwarz first in the pairing and then in the key,
+\begin{equation}\label{eq:framecost}
+ \begin{aligned}
+ \E\inf_{D'\ge0,\ D'\ge H_X}\theta_k(D')
+   &=\E s_p(H_X,JZ_kJ)\\
+   &\le\big[\E s_p(H_X,H_X)\,\E s_p(JZ_kJ,JZ_kJ)\big]^{1/2}\\
+   &\le\sqrt{R_0(R_0-1)(\beta+\kappa/N)}\,\norm p^2 .
+ \end{aligned}
+\end{equation}
+The factor \(R_0-1\) counts the nonzero common words. The other
+factor \(R_0\) comes from the mean mass bound for \(Z_k\).
+
+Fix \(\epsilon_0>0\). For each of the finitely many keys choose a
+feasible \(D'_k\) whose cost is within \(\epsilon_0\) of the infimum.
+There is no need for attainment on the majorant side.
+Equations~\eqref{eq:framerepair} and~\eqref{eq:framecost} prove
+\eqref{eq:framerisk} with \(\delta_\kappa\) from~\eqref{eq:frametarget},
+also for \(q\) on interchanging the algebras. For each fixed test
+vector we take the near-minimizer limit \(\epsilon_0\downarrow0\)
+in the scalar score as in Section~\ref{sec:framecombine}, before
+passing to operator order. We conclude that for every \(\kappa\ge1\),
+\begin{equation}\label{eq:frameestimate}
+ \eps\le\frac{1+\sqrt2}{2}\sqrt{R_0(\beta+1/N)}
+       +\frac12\big[R_0(R_0-1)(\beta+\kappa/N)\big]^{1/4}
+       +\frac1{4\kappa}.
+\end{equation}
+For one bit \(R_0=1\) and we may let \(\kappa\to\infty\).
+
+\subsection{The cubic curve and the exact key count}
+
+Let \(n=2h\), \(K=\F_{2^h}\), and identify \(K^4\) with the Pauli
+label space by the pairing
+\[
+ [v,v']=\Tr_{K/\F_2}(v_0v'_2+v_2v'_0+v_1v'_3+v_3v'_1).
+\]
+Use a binary basis for the first two coordinates and its trace-dual
+basis for the last two. Choose a fixed binary linear injection
+\(J_0:\F_2^m\longrightarrow K\). Draw \(t\) uniformly in a fixed
+\(b\)-dimensional binary subspace of \(K\), and independently draw
+\(w\) uniformly in \(K\). Put \(w'=w\) for \(w\ne0\) and \(w'=1\)
+for \(w=0\). The entire frame uses the single seed \(\nu=(t,w)\)
+through
+\begin{equation}\label{eq:curveframe}
+               z(\nu,a)=w'J_0(a)(1,t,t^2,t^3).
+\end{equation}
+The first coordinate ensures injectivity. Each \(K\)-line is totally
+isotropic for this pairing, so the labels of the standard basis vectors
+give commuting independent generators.
+The key length counts fair bits, including both \(w=0\) and \(w=1\),
+which give the same \(w'\) and hence the same frame at fixed \(t\).
+At \(t=0\) the second coordinate pair is idle. In both examples
+of~\eqref{eq:examples}, however, no nonzero Pauli direction commutes
+with every frame. Four distinct values of \(t\) give a Vandermonde
+basis of \(K^4\), and for any fixed \(a\ne0\) the multipliers
+\(w'J_0(a)\) run through all of \(K^\times\). The labels therefore
+span the full binary space, whose pairing is nondegenerate.
+
+For fixed \(u\ne0\) and \(a\ne0\) the character equals
+\[
+ (-1)^{\Tr_{K/\F_2}(w'J_0(a)f_u(t))},\qquad
+      f_u(T)=u_2+u_3 T+u_0 T^2+u_1 T^3 .
+\]
+Since \(u\ne0\), \(f_u\) is a nonzero polynomial of degree at most
+three. At a nonroot,
+averaging with \(w\) in place of \(w'\) gives zero by nondegeneracy
+of the trace pairing. Replacing zero by one can only decrease that
+average, since the replaced summand was \(+1\). At most three
+choices of \(t\) are roots. Hence the implemented fair-bit law
+satisfies~\eqref{eq:framebias} with \(\beta=3\cdot 2^{-b}\).
+
+\begin{proof}[Proof of Theorem~\ref{thm:cubic}]
+The full key uses \(b\) bits for \(t\), \(h\) for \(w\) and \(m\)
+for the mask. In~\eqref{eq:frameestimate} take
+\(\kappa=2^{2h-b}\). Since \(b\le h\),
+\(\beta+1/N\le4\cdot 2^{-b}\) and \(\beta+\kappa/N=4\cdot 2^{-b}\).
+With \(R_0=2^{m-1}\) this gives
+\[
+ \eps\le\frac{1+\sqrt2}{\sqrt2}\cdot 2^{-(b-m)/2}
+       +\frac12\cdot 2^{-(b-2m)/4}+\frac14\cdot 2^{-b}
+       \le 3\cdot 2^{-(b-2m)/4}.
+\]
+This proves~\eqref{eq:curve}. The choices \(h=4m\) and \(h=5m\),
+both with \(b=3m\), give~\eqref{eq:examples} without padding.
+
+For arbitrary \(n\), set \(h=\lfloor n/2\rfloor\) and
+\(b=\lceil n/2\rceil-m\). The hypotheses ensure \(0\le b\le h\).
+Use \(2h\) active qubits, appending one independent maximally mixed
+qubit if \(n\) is odd. In the latter case composing \(\Phi\) with
+the partial expectation \(\id\otimes(\Tr_2/2)\) gives a unital
+completely positive splitter on the active register with identical
+score. The extra qubit uses one private bit. Thus the private count is
+\(n-m\), while \(h+b+m=n\) and \(b-2m=\lceil n/2\rceil-3m\).
+This proves~\eqref{eq:exactkey}, with circuit synthesis given in
+Section~\ref{sec:framecircuit}.
+\end{proof}
+
+\section{Packing all nonzero words}\label{sec:packedproof}
+
+Theorem~\ref{thm:packed} trades more seed bits for disjointness.
+For this proof we need only Section~\ref{sec:frame} and an elementary
+matrix inequality valid on any auxiliary Hilbert space.
+
+\subsection{The labels and their second moment}
+
+Put \(K=\F_{2^n}\), \(L_1=\F_{2^s}\), where \(s=n-m\ge m\).
+Fix a binary linear injection \(J_1:\F_2^m\to L_1\) and a binary
+linear isomorphism \(\iota:\F_2^m\oplus L_1\to K\). Take \(r_0\)
+uniform in \(K\) and \(t\) independently uniform in a fixed binary
+subspace of \(L_1\) of dimension \(\ell-n-m\). This dimension is
+between zero and \(s\). For \(\nu=(t,r_0)\), put
+\begin{equation}\label{eq:packedframe}
+ x_t(a)=\iota(a,tJ_1(a)),\qquad
+ z(\nu,a)=(x_t(a),r_0 x_t(a))\in K^2 .
+\end{equation}
+Use the pairing \(\Tr_{K/\F_2}(xz'+zx')\) on \((x,z),(x',z')\).
+Trace-dual coordinates identify this with the binary Pauli pairing.
+Each seed gives an injective binary linear map into a totally isotropic
+\(K\)-line. Moreover every label with \(a\ne0\) determines \emph{both}
+the seed and the word. Inverting \(\iota\) gives \(a\) and
+\(tJ_1(a)\), hence \(t\) by division. Dividing the second coordinate
+by the nonzero first coordinate recovers \(r_0\).
+The \(n\) slope bits and \(\ell-n-m\) subspace bits give
+\(D_1=2^{\ell-m}\) equiprobable seeds. Add \(m\) independent mask bits
+as in~\eqref{eq:framewords}.
+
+Set \(\gamma_{\rm p}=N/D_1=2^{n+m-\ell}\). For \(L=A,F\) or either transpose,
+and every fixed positive block \(G\) with arbitrary auxiliary space,
+\begin{equation}\label{eq:packedmoment}
+       \E(L\otimes I)G(L\otimes I)
+                \le \gamma_{\rm p} I_N\otimes\Tr_N G .
+\end{equation}
+Indeed, averaging the mask in~\eqref{eq:framewords} leaves a sum of
+Pauli conjugations with coefficient \(1/D_1\). By injectivity each
+label occurs at most once. Since each summand is positive we may
+extend to all labels. The full sum is \(N I_N\otimes\Tr_N G\),
+as is seen by expanding \(G\) in the physical Pauli basis. The sum
+of each nonconstant character vanishes. This calculation involves
+only the finite physical matrix indices.
+
+\subsection{A direct repair by the absolute value}
+
+Use~\eqref{eq:framebounds} with \(\kappa=1\) and put
+\(g_X=X_{\rm v}^* A X_{\rm v}\). Inserting \(X_{\rm v}X_{\rm v}^*\)
+in~\eqref{eq:packedmoment} gives
+\[
+ \E g_X^2\le \gamma_{\rm p} X_{\rm v}^*
+       \left(I_N\otimes\sum_i X_iX_i^*\right)X_{\rm v}\le\gamma_{\rm p} I .
+\]
+Since \(C\) commutes with the entries,
+\(\E|\ip p{ACp}|=\E|\ip{g_X\xi}{C\xi}|\le\sqrt{\gamma_{\rm p}}\,k_p^2\).
+For the mixed term use the vector \(w\) in~\eqref{eq:framevector},
+whose formula follows just by commutation. In block notation
+\(w=X_{\rm h} A^\tp Y_{\rm h}^*\xi\), with \(Y_{\rm h}^*\)
+acting separately on each of the \(e_X\) entries and \(X_{\rm h}\)
+acting separately for each output index \(t\) of width \(e_Y\).
+By~\eqref{eq:packedmoment},
+\[
+ \E A^\tp X_{\rm h}^* X_{\rm h} A^\tp
+       \le\gamma_{\rm p} I_N\otimes\sum_i X_i^*X_i\le\gamma_{\rm p} I .
+\]
+The row bound on \(Y_{\rm h}\) gives \(\E\norm w^2\le\gamma_{\rm p}\norm\xi^2\).
+Pairing with \(B^*\zeta\) proves~\eqref{eq:framelin} with
+\(a_{\rm d}=a_{\rm o}=\sqrt{\gamma_{\rm p}}\), including the exchanged bounds.
+
+For the product, return to~\eqref{eq:framebounds} at any \(\kappa\ge1\).
+Applying~\eqref{eq:packedmoment} between the two outer rows in
+\(H_X^2\), with \(H_X=X_{\rm h} F^\tp X_{\rm h}^*\), gives
+\[
+ \E H_X^2\le\gamma_{\rm p} X_{\rm h}
+        \left(I_N\otimes\sum_i X_i^*X_i\right)X_{\rm h}^*
+                \le\gamma_{\rm p}\kappa I .
+\]
+Take the explicit majorant \(D'=|H_X|\) in~\eqref{eq:framerepair}.
+Since \(1-(1+u)^{-1/2}\le u\) for \(u\ge0\), we have
+\((I-E_X)^2\le H_X^2\). The diagonal action commutes with \(P\le R_0 I\),
+so
+\[
+ \E\norm{\widetilde p-p^\circ}^2
+       \le R_0\,\E\ip p{H_X^2p}
+       \le R_0\gamma_{\rm p}\kappa\norm p^2 .
+\]
+The same holds for \(q\). Thus \(\delta_\kappa=\sqrt{R_0\gamma_{\rm p}\kappa}\)
+works in~\eqref{eq:framerisk}, with no approximation error.
+
+\begin{proof}[Proof of Theorem~\ref{thm:packed}]
+Equation~\eqref{eq:framecombine} now reads
+\begin{equation}\label{eq:packedbound}
+       \eps\le\sqrt{\gamma_{\rm p}}+\tfrac12\sqrt{R_0\gamma_{\rm p}\kappa}
+                                  +\frac1{4\kappa}.
+\end{equation}
+Put \(g=\ell-n-2m>0\). Then \(R_0\gamma_{\rm p}=2^{-g-1}\).
+Choose \(\kappa=(R_0\gamma_{\rm p})^{-1/3}\ge1\).
+Since \(0<\gamma_{\rm p}\le1\) and \(R_0\ge1\),
+\(\sqrt{\gamma_{\rm p}}\le(R_0\gamma_{\rm p})^{1/3}\).
+The right side of~\eqref{eq:packedbound} is at most
+\(\tfrac74(R_0\gamma_{\rm p})^{1/3}\le 2\cdot 2^{-g/3}\).
+This proves~\eqref{eq:packed} without using modular conjugation.
+\end{proof}
+
+\subsection{Comparison with the global estimates}\label{sec:frameglobal}
+
+The small constants in~\eqref{eq:curve} and~\eqref{eq:packed} come
+from direct repairs. For comparison, the same frames also allow a
+different tradeoff by Section~\ref{sec:cost}. Its cost bound
+\eqref{eq:obstruction} fixes the comparison parameter at the scale
+\(1/\sqrt r\). We may allow a larger parameter here.
+
+\paragraph{Cubic frame.}
+Work on the \(2h\) active qubits, of dimension \(N_{\rm act}=2^{2h}\).
+Fix the pair difference \(d\ne0\) and let \(S_L\) be the word set
+of \(L=A,F\) in~\eqref{eq:framewords}. Take \(H_k=\sqrt{\mu_k}L_k\)
+in~\eqref{eq:axiom}, so \(J_H=J_L\). Conditional on the seed, the
+mask gives \(\E_y(-1)^{(a+a')\cdot y}=\one{a=a'}\).
+In each surviving conjugation the product and transpose signs in
+\(W_{\nu,a}^\tp=\pm D_{z(\nu,a)}\) occur twice. Thus
+\[
+ T_H(D_u)=\left(\sum_{a\in S_L}\E_\nu
+               (-1)^{[u,z(\nu,a)]}\right)D_u .
+\]
+The average retains the multiplicities of all seeds. The identity
+eigenvalue is \(j_A=R_0\) or \(j_F=R_0-1\), with \(F=0\) for \(m=1\).
+For \(u\ne0\) the eigenvalue is at most \(j_L\beta\) by
+\eqref{eq:framebias}. Only a signed upper bound is needed.
+
+With \(\Pi_{\rm act}(X)=(\Tr X)I/N_{\rm act}\), the eigenvalues
+of \(N_{\rm act}\Pi_{\rm act}+\id\) are \(N_{\rm act}+1\) on \(I\)
+and \(1\) on its orthogonal complement. Hence both lists satisfy
+\eqref{eq:axiom} with
+\[
+ \lambda_{\rm c}^2=R_0\max\{1/N_{\rm act},\beta\}
+                =3\cdot 2^{m-1-b},
+ \qquad \beta=3\cdot 2^{-b},\quad 0\le b\le h .
+\]
+The comparison principle~\eqref{eq:criterion} gives
+\begin{equation}\label{eq:curveglobal}
+          \eps\le 374\sqrt{3/2}\cdot 2^{-(b-m)/2}.
+\end{equation}
+For odd \(n\), first trace out the appended qubit in the splitter
+as in the proof of Theorem~\ref{thm:cubic}. A nonidentity Pauli
+supported only on that qubit would have eigenvalue \(j_L\) on the
+enlarged space. With \(h=\lfloor n/2\rfloor\) and
+\(b=\lceil n/2\rceil-m\), we have \(\ell=n\) and
+\((b-m)/2\ge(1/4-\alpha)n\) for \(m=\lfloor\alpha n\rfloor\).
+This gives exponential decay for every fixed
+\(0<\alpha<1/4\). The factor \(374\sqrt{3/2}\) can make the estimate
+weaker at finite lengths.
+
+\paragraph{Packed frame.}
+Here \(N=2^n\). Mask orthogonality and disjointness give
+\(J_L=D_1^{-1}\sum_z\ket{D_z}\langle D_z\rvert\), summed over the
+labels for \(L\). Since \(D_z/\sqrt N\) are orthonormal,
+\(J_L\preceq\gamma_{\rm p}\id\) with the direct second-moment
+coefficient \(\gamma_{\rm p}=N/D_1\) of~\eqref{eq:packedmoment}.
+The parameter of~\eqref{eq:axiom} is therefore
+\(\lambda_{\rm p}=\sqrt{\gamma_{\rm p}}\) by~\eqref{eq:cov}.
+Consequently
+\begin{equation}\label{eq:packedglobal}
+          \eps\le374\lambda_{\rm p}=374\cdot 2^{-(\ell-n-m)/2}.
+\end{equation}
+This argument works whenever \(s\ge m\) and \(0\le\ell-n-m\le s\).
+The strict condition \(g=\ell-n-2m>0\) enters the direct optimization
+in Theorem~\ref{thm:packed}. Wherever both estimates apply, the
+key and ciphertext laws agree, so one may take the smaller bound.
+
+\section{Uniform Clifford circuits for the two frames}\label{sec:framecircuit}
+
+We describe the implementation to specify the resource count and
+the signs. Let \(d\) be the active qubit count. It equals \(n\)
+except for the odd-length cubic construction, where \(d=n-1\).
+
+\paragraph{Coordinates.}
+Section~\ref{sec:fields} constructs each required binary field in
+deterministic polynomial time, including when its degree varies with
+\(n\). In degree \(k\) the absolute trace
+\(\sum_{j=0}^{k-1}x^{2^j}\) can be evaluated by repeated squaring.
+It is a nonzero polynomial of degree less than \(2^k\), so the trace
+maps onto \(\F_2\). Multiplication by each nonzero element is bijective,
+hence the trace pairing is nondegenerate. Binary elimination gives the
+trace-dual basis. Initial basis vectors give all the indicated
+injections and subspaces, and concatenation of coordinates gives
+\(\iota\) in~\eqref{eq:packedframe}. These choices are public and
+deterministic.
+
+\paragraph{A symmetric completion.}
+Write \((x_i,z_i)\in\F_2^d\oplus\F_2^d\) for the \(i\)-th generator
+label. In~\eqref{eq:curveframe} the first field coordinate is injective
+in the word, and in~\eqref{eq:packedframe} the \(X\) coordinate
+recovers the word. Thus the \(x_i\) are linearly independent.
+Complete them to the columns of an invertible binary matrix \(T\).
+We need a symmetric binary matrix \(D\) satisfying \(Dx_i=z_i\).
+Prescribe the first \(m\) columns of \(T^\tp D T\) to be \(T^\tp z_i\).
+Its leading square is symmetric because commutation gives
+\(x_i\cdot z_j=x_j\cdot z_i\). Complete by symmetry with zero remaining
+diagonal block and conjugate back by \(T^{-1}\) and its transpose.
+
+\paragraph{Signs and preparation.}
+Let \(L_T\ket u=\ket{Tu}\). For each diagonal one of \(D\), apply
+the phase gate \(\diag(1,\ii)\), and for each strictly upper triangular
+one apply a controlled \(Z\). Let \(D_{\rm ph}\) be the product.
+With \(H\) the Hadamard gate, set
+\[
+ \mathcal U=D_{\rm ph} L_T (H^{\otimes m}\otimes I),\qquad
+ \gamma(x)=\sum_j D_{jj}x_j+2\sum_{j<l}D_{jl}x_jx_l\pmod4 .
+\]
+The phase at \(\ket u\) is \(\ii^{\gamma(u)}\).
+Expanding the binary sum gives
+\(\gamma(u+x)-\gamma(u)=\gamma(x)+2u^\tp Dx\pmod4\).
+Consequently
+\[
+ D_{\rm ph}X^xD_{\rm ph}^*=\ii^{\gamma(x)} X^x Z^{Dx},\qquad
+ \mathcal U Z_i\mathcal U^*=(-1)^{\sigma_i}D_{(x_i,z_i)},\qquad
+ \sigma_i=\frac{\gamma(x_i)-\sum_j(x_i)_j(z_i)_j}{2}\pmod2 .
+\]
+Here \(Z_i\) acts on input qubit \(i\). The numerator is even since
+\(x_i^\tp D x_i=x_i\cdot z_i\) over \(\F_2\). In particular the
+canonical Hermitian Pauli convention fixes the sign without an
+additional secret bit.
+
+For \(y=x+e\) use prefix \(y+\sigma\) and an independent uniform
+suffix of \(d-m\) private bits. Applying \(\mathcal U\) produces
+a uniform element of an orthonormal basis for the desired syndrome
+space. Its density is \(2^{m-d}Q_{\nu,y}\) on the active register.
+Apply \(\mathcal U^*\), read the prefix and add \(\sigma+e\) to
+recover \(x\). In the odd case append the independent mixed qubit
+at encryption and ignore it at decryption. The total number of
+private bits is \(s\) and none is revealed. Binary elimination
+implements \(L_T\) by \(O(d^2)\) controlled NOTs and swaps. Together
+with the phase layer and Hadamards this uses \(O(n^2)\) Clifford
+gates. Computing the labels, the matrix completion and the signs
+takes polynomial classical time.
+
+\section{Scope and open questions}\label{sec:open}
+
+All unconditional commuting-operator results here concern one fresh
+key and one ciphertext, with the full key released after the split.
+Repeated encryption under one key, several copies of a challenge and
+batches of distinct challenges define different experiments.
+Appendix~\ref{sec:application} treats a computational transformation
+for a single ciphertext. We make no claim about key reuse.
+
+Corollary~\ref{cor:padding} gives exponential decay with fewer than
+\(n\) key bits at every fixed rate below one. The thresholds \(1/6\)
+and \(1/4\) in~\eqref{eq:exactkey} and~\eqref{eq:curveglobal}
+describe two explicit bounds for the same cubic frame at \(\ell=n\).
+Padding by \(n-d\) qubits costs a factor \(2^{(n-d)/2}\) in the
+advantage scale.
+
+\paragraph{Two receivers at the optimal scale.}
+For each fixed \(0<\alpha<1\), \(m=\lfloor\alpha n\rfloor\), can
+one achieve both
+\[
+        \ell\le n
+        \qquad\text{and}\qquad
+        \eps=\Theta(2^{-(n-m)/2})
+\]
+for two commuting receivers? Equation~\eqref{eq:bits} forces
+\(\ell\ge n-O(1)\) at this scale. The finite-search lists of
+Appendix~\ref{sec:many} attain it at or below \(n\) bits only under
+a much larger receiver threshold, with no polynomial bound on
+description length or synthesis time.
+
+Can one keep the upper bound with \(\ell\le n\) and an absolute
+prefactor as the rate tends to \(1/2\) or to \(1\)? In the latter
+case we take \(s\to\infty\). The target is then exponential in \(s\),
+since~\eqref{eq:lower} rules out exponential decay in \(n\).
+Theorem~\ref{thm:successive} attains the leading key coefficient
+when \(s=o(n)\) tends to infinity. Even a uniform \(\ell\le n+O(s)\)
+at the optimal scale, with absolute constants across all rates,
+would improve~\eqref{eq:high}. For a single fixed rate,
+\(n+O_\alpha(s)\) already follows from any linear bound.
 
 \appendix
 
 \section{Second moments on positive inputs}\label{sec:positive}
 
-The two constructions now enter the same argument. From here through
+The shared trace form and the quadric enter the same argument.
+From here through
 Appendix~\ref{sec:finish} assume \(\E P=I\) and~\eqref{eq:axiom} for
 \(G=A,F\). We first turn the comparison into an estimate for a
 row of operators. The estimate will concern the excess of its
@@ -3247,8 +4268,9 @@ Use Lemmas~\ref{lem:types} and~\ref{lem:list} with \(L=r\) and
 
 For target \(0<\eps\le1/32\), put \(u=\lceil\log_2(11/\eps^2)\rceil\).
 If \(u\le s\) and \(t\ge2^{m+u-1}\), use the first list on \(m+u\)
-active qubits and append a fixed suffix. Preparing or discarding that
-suffix locally leaves the game value unchanged. Thus the minimum
+active qubits and append \(s-u\) independent maximally mixed qubits.
+As in Corollary~\ref{cor:padding}, this preserves the game value
+and gives mean ciphertext \(I/2^n\). Thus the minimum
 fair-bit count for this target lies between
 \(m+2\log_2(1/\eps)-9\) and \(m+u\).
 The limiting exponent alone is weaker than a bound with a fixed
@@ -3267,41 +4289,74 @@ discuss preservation of indistinguishability, and
 For one ciphertext we count the components in a transformation
 using receiver non-committing encryption~\cite[Appendix~E]{HKNY},
 with the bit construction of Hiroka et al.~\cite[\S1.3]{HMNY}.
-This application assumes quantum polynomial-time participants,
-a polynomial key length in a common security parameter, and
-post-quantum IND-CPA security of the base public-key scheme.
+Assume a classical public-key scheme with post-quantum IND-CPA
+security and lengths polynomial in a common security parameter.
+The splitter and the two receivers are quantum polynomial-time
+algorithms. The reduction can run the entire experiment, including
+the test that both answers equal the challenge bit.
 
-Encrypt the quantum payload with a fresh one-time key. For each
-key bit \(k_i\) generate two independent base key pairs. A real
-classical header encrypts \(k_i\) on both branches. Release one
-uniformly random branch index and its secret key per bit. A simulated
-header encrypts zero and one in uniformly random order, then releases
-the branch opening to \(k_i\). In both experiments the opened index
-is uniform. Conditional on that index only the unopened ciphertext
-changes. A reduction generates the other key pairs, uses the base
-challenge public key for the unopened branch, prepares the payload
-and tests joint success. Changing one unopened branch at a time
-therefore costs at most \(\ell\eta\) if the distinguishing gap per
-hybrid is at most \(\eta\).
+\paragraph{Setup, challenge and release.}
+At setup the recipient generates two independent base key pairs
+\((pk_{i,j},sk_{i,j})\), \(j=0,1\), for each \(1\le i\le\ell\),
+independently across positions. The recipient publishes all \(2\ell\)
+public keys. The real secret key retains, for each position, a hidden
+independent fair index \(J_i\) and \(sk_{i,J_i}\). The other secret
+key is erased. Independence allows the indices to be drawn at setup.
 
-The simulated header is independent of the payload key. In a one-time
-game the splitter can prepare it, sharing the classical opening data
-before the split so each receiver can reconstruct the release locally
-upon learning the key. Simulated success is therefore at most
-\(1/2+\eps\). Real success is at most \(1/2+\eps+\ell\eta\), and
-honest error is at most \(\ell\delta\) for base bit error \(\delta\).
+After publication the adversary fixes a distinct message pair before
+the fair challenge bit and fresh payload key \(k\) are drawn.
+The sender encrypts the selected message with \(k\) and encrypts
+each \(k_i\) under both \(pk_{i,0}\) and \(pk_{i,1}\) with fresh coins.
+The splitter receives this one payload and its classical header.
+Only after the split do both receivers receive the same list
+\((J_i,sk_{i,J_i})_{i=1}^{\ell}\).
+
+\paragraph{Comparison with a simulated header.}
+The simulator keeps both secret keys at each position. It encrypts
+zero and one in independent uniform random order at each position
+and later opens the branch carrying \(k_i\). In both experiments
+the opened indices are independent uniform bits even conditional
+on \(k\) and the public keys. Equivalently, sample them first.
+Then only the unopened plaintexts change, from \(k_i\) to \(1-k_i\).
+
+Change these branches one at a time. For the changing position the
+reduction places its IND-CPA challenge public key on the unopened
+branch at setup. It generates every other key pair, runs the message
+selection, prepares the payload and completes the header with the
+base challenge ciphertext. It can produce every released key and
+accept exactly on joint success. Let \(\eta\) bound the absolute
+difference of its acceptance probabilities for the two base challenge
+choices in each hybrid. The total change is at most \(\ell\eta\).
+
+The simulated public data and header are independent of the payload
+key. In the underlying game the splitter can simulate setup and
+message selection before the challenge, then share the classical
+opening data before splitting. Upon learning \(k\), each receiver
+can reconstruct the simulated release locally. Thus simulated success
+is at most \(1/2+\eps\), and real success is at most
+\(1/2+\eps+\ell\eta\). If \(\delta\) bounds honest base decryption
+error for either plaintext bit, the union bound gives payload
+recovery error at most \(\ell\delta\).
+
 The counts are \(2\ell\) base public keys, \(2\ell\) header ciphertexts
 and \(\ell\) indexed secret keys at release. Substitution of
 \eqref{eq:count} gives \(2n+o(n)\) components of each of the first
-two kinds at high rate. The shortest choice in
+two kinds at high rate. With~\eqref{eq:examples} the counts are
+\(2n\) and \(9n/5\) of each for the two respective parameter choices.
+The shortest choice in
 Proposition~\ref{prop:six} gives \(2(2n+m+2\max\{m,s\})\) of each.
-The unconditional guarantee concerns the underlying one-time scheme.
+The unconditional \(\qc\) guarantee applies to the underlying payload
+with one fresh key and one ciphertext. This computational comparison
+does not cover repeated encryption under the same key or a batch of
+challenges.
 
 \section*{Finite verification}
 
 The companion program \texttt{verify.py} checks the exact length
-recurrence, grid overlaps, conditional bias and earlier coefficient
-spans on small instances. It tests the Pauli Fourier identity, changes
+recurrence, grid overlaps and conditional bias. On a small grid it
+compares the row space of the evaluation table over all assignments
+of the shared cells with the independently expanded coefficient span.
+It tests the Pauli Fourier identity, changes
 of history basis, the transpose in the row square, the dual allowance
 and the row pairing defect. The terminal tests include all six-point
 subsets of the field of order sixteen, all phase seeds in the
@@ -3314,15 +4369,48 @@ The program enumerates the Hankel strings for \(1\le s\le9\),
 checks the shared form for \(2\le n\le5\) and all \(1\le m<n\),
 and tests 30 quadric parameter triples and 23 projected families.
 It also checks the compressed masks, key counts and scalar constants.
-For eight fixed observable choices it verifies strict upper endpoints
-below \(1/2\) for the winning-operator norm. These are individual
-examples. The optional numerical checks exercise matrix inequalities
-and row normalizations. The program neither optimizes over receiver
-strategies nor certifies the infinite-dimensional estimates, asymptotic
-claims or public-list existence.
+For \(n=2,3,4,5\) and \(s=\lfloor n/2\rfloor\) it encloses eight
+winning-operator norms by integer arithmetic. Four phase examples
+use the two-coefficient hash and the full \(n\)-bit linear seed \(a\)
+before compression in~\eqref{eq:six}. Four auxiliary field examples
+use observables paired under mask translation. All eight upper
+endpoints lie below \(1/2\). Each enclosure concerns fixed observables.
+The optional numerical tests use other matrices, including a shared
+trace-form example with value above \(1/2\).
+
+The label tests count seed trials with multiplicity. The 442 cubic
+and 3,552 packed trials give 397 and 3,424 distinct tables,
+respectively, counting by \(n,m\) and ordered binary labels.
+The tests include 697,845 nonconstant character sums,
+the replacement of the zero multiplier, signed projector
+identities in 212 mask and difference cases, the three terms
+of~\eqref{eq:quarter} for 324 common words, and 1,452 scalar score
+tests. On 24 sampled circuits of 16 to 128 qubits the program checks
+binary completions and generator phases, with amplitude ratios at
+selected basis indices.
+
+The 30 comparisons in Section~\ref{sec:frameglobal} test both \(A,F\)
+for all three nonzero differences at \(m=2\). There are 24 cubic
+cases and six packed cases. Two cubic choices have \(b=h\).
+The other two have \(\ell=n\), with \((n,h,b)=(9,4,3),(10,5,3)\).
+On the active qubits the largest nonidentity eigenvalues for \(A\)
+are \(23/32,47/64\), respectively, and for \(F\) both are \(3/8\).
+The longer loops over key budgets and exponents check arithmetic.
+
+Separate floating-point tests use left and right multiplication on
+two-by-two matrices with noncentral vector states. They exercise
+the reversed Gram block, dual cost, row order and repair error over
+all keys and differences of two four-qubit examples, with the
+modular pairing checked on selected cases. The packed example has
+\(g=0\), outside the strict range of Theorem~\ref{thm:packed}.
+In both examples the uniform repair and score bounds exceed \(1\)
+and \(2\), respectively. The program separately checks tighter
+inequalities using the measured row errors. It neither
+optimizes over receiver strategies nor certifies the infinite-dimensional
+estimates, asymptotic claims or public-list existence.
 
 \section*{Author contributions and use of AI}
-Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, shaped the framework and proof strategy, and take responsibility for the content of the paper. An AI assistant (Antigravity) contributed to proof exploration, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{99}
 \small\raggedright
@@ -3357,7 +4445,7 @@ Unconditional Unclonable Encryption.
 \bibitem{BFW}
 Mario Berta, Omar Fawzi and Stephanie Wehner.
 \href{https://doi.org/10.1109/TIT.2013.2291780}{Quantum to Classical Randomness Extractors}.
-\emph{IEEE Transactions on Information Theory} \textbf{60}(2), 1168--1192, 2014. \arx{1111.2026}.
+\emph{IEEE Transactions on Information Theory} \textbf{60}(2), 1168--1192, 2014. \arx{1111.2026v3}.
 
 \bibitem{BC26}
 Archishna Bhattacharyya, Anne Broadbent and Eric Culf.
@@ -3427,6 +4515,11 @@ James A. Davis and Qing Xiang.
 \href{https://doi.org/10.1016/j.ffa.2005.03.002}{Amorphic association schemes with negative Latin square-type graphs}.
 \emph{Finite Fields and Their Applications} \textbf{12}(4), 595--612, 2006. \arx{math/0409401v1}.
 
+\bibitem{DPVR}
+Anindya De, Christopher Portmann, Thomas Vidick and Renato Renner.
+\href{https://doi.org/10.1137/100813683}{Trevisan's Extractor in the Presence of Quantum Side Information}.
+\emph{SIAM Journal on Computing} \textbf{41}(4), 915--940, 2012. \arx{0912.5514v3}.
+
 \bibitem{FHS}
 Omar Fawzi, Patrick Hayden and Pranab Sen.
 \href{https://doi.org/10.1145/2518131}{From Low-Distortion Norm Embeddings to Explicit Uncertainty Relations
@@ -3462,6 +4555,12 @@ Taiga Hiroka, Tomoyuki Morimae, Ryo Nishimaki and Takashi Yamakawa.
 Attribute-Based, and Classical Communication}.
 In \emph{ASIACRYPT 2021}, 606--636. \arx{2105.05393v1}.
 
+\bibitem{HSVZ26}
+Andrew Huang, Omri Shmueli, Vinod Vaikuntanathan and Mark Zhandry.
+\href{https://doi.org/10.1007/978-3-032-35409-9_9}{Unclonable Cryptography in Linear Quantum Memory}.
+In \emph{Advances in Cryptology---CRYPTO 2026}, 247--278.
+\href{https://eprint.iacr.org/2026/1210}{Full version, IACR Cryptology ePrint Archive, 2026/1210}.
+
 \bibitem{JL}
 Jonathan Jedwab and Shuxing Li.
 \href{https://doi.org/10.5070/C61055384}{Packings of partial difference sets}.
@@ -3483,10 +4582,10 @@ Seyoon Ragavan.
 Efficient Unclonable Encryption from Pauli Eigenstates.
 \arx{2607.21811v2}, 2026.
 
-\bibitem{SZ25}
-Omri Shmueli and Mark Zhandry.
-Unclonable Cryptography in Linear Quantum Memory.
-\arx{2511.04633v2}, 2025, revised 2026.
+\bibitem{RRV}
+Ran Raz, Omer Reingold and Salil P.~Vadhan.
+\href{https://eccc.weizmann.ac.il/eccc-reports/1999/TR99-046/index.html}{Extracting All the Randomness and Reducing the Error in Trevisan's Extractors}.
+\emph{Electronic Colloquium on Computational Complexity}, Report TR99-046, 1999.
 
 \bibitem{Shoup}
 Victor Shoup.

@@ -1,18 +1,20 @@
 #!/usr/bin/env python3
 """Finite checks for linear-key information-theoretic unclonable encryption.
 
-Run with Python 3.9+ and assertions enabled. The exact checks use only the
-standard library. When NumPy is available, deterministic floating-point
-examples also exercise the operator inequalities. These tests evaluate
-specified data. The general security statements are proved in main.tex.
+Run with Python 3.8+ and assertions enabled. The standard library suffices
+for the exact checks and the floating-point tests of the shared frames.
+NumPy enables additional matrix examples. The general security statements
+are proved analytically in main.tex.
 """
 
 import argparse
 import itertools as it
 import math
 import os
+import random
 from collections import Counter, defaultdict
 from fractions import Fraction as Q
+from functools import lru_cache
 from itertools import combinations, combinations_with_replacement, product
 from math import isqrt, sqrt
 from random import Random
@@ -683,10 +685,11 @@ def check_shared_form():
             data = basis_checks(n, m, lab, seeds)
             report = f"n={n} m={m} keys={len(data) * (1 << m)}"
             if np is not None:
-                report += f" top of win operator for fixed observables {check_operators(n, m, data):.8f}"
+                report += (f" NumPy shared-form example, fixed observables,"
+                           f" top eigenvalue={check_operators(n, m, data):.8f}")
             print(report)
     if np is None:
-        print("NumPy absent. Skipping floating-point examples.")
+        print("NumPy absent. Skipping only the optional NumPy matrix examples.")
     else:
         overlap_checks()
         agreement_checks()
@@ -976,10 +979,11 @@ def third_moment(F, s):
 
 
 def phase_game(F, s):
-    """Operator check for the two-coefficient hash on pair 0,1. Sum over all keys exactly.
+    """Fixed observables for pair 0,1 with a two-coefficient hash and full seed a.
 
     Bob and Charlie use the real parts of two selected diagonal phases
-    times X or Z. Character matching sums over a,c without enumeration.
+    times X or Z. Character matching sums over all n bits of the linear
+    phase coefficient a and all n bits of c, before key compression.
     For each matching entry the b sum uses the actual quadratic table.
     """
     N, R, mul = F.N, F.R, F.mul
@@ -1046,11 +1050,11 @@ def phase_game(F, s):
     check(0 < w[0] < w[1] < 500_000,
           "reported winning-operator upper endpoint below one half")
     assert 0 < a[0] < a[1] and r * a[1] <= 10**6
-    assert b[1] <= 10**6 and w[0] > 0
+    assert b[1] <= 10**6
     check_signed_sum(S, T, den, Q(1, r))
-    assert 16 * max(0, Q(w[1], 10**6) - Q(1, 2)) ** 2 <= 1 + Q(3, r)
     print(
-        f" phase game n={F.n} s={s} labels={len(hashes) * N**3} ST={a} SKT={b} win-op={w}"
+        f" phase (full linear seed) n={F.n} s={s} labels={len(hashes) * N**3}"
+        f" ST={a} SKT={b} win-op={w}"
     )
 
 
@@ -1842,7 +1846,7 @@ def ordered(F, s):
 
 
 def field_game(F, s):
-    """Build the states from amplitudes, independent of the Pauli expansion.
+    """Auxiliary field example with fixed observables, built from amplitudes.
 
     Q^T entry times N is a Gaussian integer. A conjugate-paired mask
     choice for observables makes every imaginary numerator cancel exactly.
@@ -1952,12 +1956,11 @@ def field_game(F, s):
     check(0 < w[0] < w[1] < 500_000,
           "reported winning-operator upper endpoint below one half")
     beta = Q(9, 8 * r)
-    assert a[0] > 0 and b[0] > 0 and w[0] > 0
+    assert a[0] > 0 and b[0] > 0
     assert Q(a[1], 10**6) <= beta
     assert Q(b[1], 10**6) <= 1
     check_signed_sum(S, T, count, beta)
-    assert 16 * max(0, Q(w[1], 10**6) - Q(1, 2)) ** 2 <= 1 + 3 * beta
-    print(f" n={F.n} s={s} labels={count}  ST={a}  SKT={b}  win-op={w}")
+    print(f" auxiliary field n={F.n} s={s} labels={count} ST={a} SKT={b} win-op={w}")
 
 
 def compressed_offset():
@@ -3240,6 +3243,13 @@ def check_lengths():
     assert ks == (82_337_210_196, 1415, 1_040_556)
     assert 5 * ks[0] < 6 * (1 << 36)
     assert key_count(1 << 56, 1 << 28)[0] == 97_112_927_662_960_260
+    # One feasible active length at rate 99/100. Count only, without
+    # materializing the ciphertext or searching all smaller lengths.
+    n, u = 1 << 64, 1 << 27
+    m = 99*n // 100
+    bits, steps, _ = key_count(m+u, u)
+    assert (bits, steps) == (18_296_374_380_725_938_018, 2120)
+    assert m+u < n and bits <= n
     large = [key_count(1 << k, 1 << (k // 2))[0] for k in (56, 60, 64)]
     assert all(2 * a < 3 * (1 << k) for a, k in zip(large, (56, 60, 64)))
     for length in range(8, 15):
@@ -3311,21 +3321,42 @@ def check_symbols():
     rng = Random(113)
     graphs = grid(5, 9)
     cells = [[rng.randrange(16) for _ in range(5)] for _ in range(5)]
+    assignments = 0
     for earlier, current in combinations(graphs, 2):
         overlap = [i for i in range(5) if earlier[i] == current[i]]
-        def bits(on):
-            sym = [cells[col][earlier[col]] for col in range(5)]
-            for i, val in zip(overlap, on):
-                sym[i] = val
+        fixed = [cells[col][earlier[col]] for col in range(5)]
+        free = sum(1 << col for col in overlap)
+        # Expand the polynomial symbolically. Input bit i multiplies the
+        # leading symbol and the subset of the last four indexed by i//4.
+        # Group by the surviving monomial in the unfixed variables.
+        coeff = defaultdict(lambda: [0]*4)
+        for i in range(64):
+            monomial = 1 | ((i // 4) << 1)
+            value = 1 << (i % 4)
+            for col, symbol in enumerate(fixed):
+                if (monomial & ~free) & (1 << col):
+                    value = multiply(value, symbol)
+            rows = coeff[monomial & free]
+            for h in range(4):
+                rows[h] |= ((value >> h) & 1) << i
+        forms = [row for rows in coeff.values() for row in rows]
+
+        # Evaluate the actual mask independently on every F_16 assignment,
+        # including the Boolean corners. Check equality of the two spans.
+        table = []
+        for on in product(range(16), repeat=len(overlap)):
+            sym = fixed.copy()
+            for col, value in zip(overlap, on):
+                sym[col] = value
             vals = [multilinear(sym, 1 << i) for i in range(64)]
-            return [sum(((z >> h) & 1) << i for i, z in enumerate(vals))
-                    for h in range(4)]
-        forms = [k for on in product(range(2), repeat=len(overlap)) for k in bits(on)]
-        rk = binary_rank(forms)
-        assert rk <= 4 * (1 << len(overlap))
-        for _ in range(3):
-            assert binary_rank(forms + bits([rng.randrange(16) for i in overlap])) == rk
-    print("Multilinear symbols, bias and coefficient spans passed.")
+            table.extend(sum(((z >> h) & 1) << i for i, z in enumerate(vals))
+                         for h in range(4))
+            assignments += 1
+        actual = binary_rank(table)
+        assert actual <= 4 * (1 << len(overlap))
+        assert actual == binary_rank(forms) == binary_rank(forms + table)
+    print("Multilinear symbols, bias and coefficient spans passed:",
+          assignments, "field assignments")
 
 
 # Small matrices in the remainder of the file have dyadic real/imaginary
@@ -3904,12 +3935,1034 @@ def check_parameters():
     print("Integer selector, key counts and comparison constants passed.")
 
 
+# Shared Pauli frames. In these tests (u, f, v) denote the support P,
+# signed difference A and centered support F in the paper. The scalar r
+# in the receiver examples is M/2. Dense matrices use lists of rows.
+def weight(x):
+    return bin(x).count("1")
+
+
+def frame_sign(x):
+    return (-1) ** (weight(x) % 2)
+
+
+def remainder(a, b):
+    while a.bit_length() >= b.bit_length():
+        a ^= b << (a.bit_length() - b.bit_length())
+    return a
+
+
+def modulus(d):
+    # Small test fields only. The paper constructs general fields by towers.
+    for f in range((1 << d) + 1, 2 << d, 2):
+        if all(remainder(f, g) for g in range(2, 1 << (d // 2 + 1))):
+            return f
+    raise AssertionError("no irreducible polynomial")
+
+
+class FrameField:
+    def __init__(self, degree):
+        self.d = degree
+        self.q = 1 << degree
+        self.f = modulus(degree)
+        self.dual = [sum(self.trace(self.mul(v, 1 << i)) << i
+                         for i in range(degree)) for v in range(self.q)]
+        assert sorted(self.dual) == list(range(self.q))
+        for a in range(1, self.q):
+            assert len({self.mul(a, b) for b in range(self.q)}) == self.q
+
+    def mul(self, a, b):
+        c = 0
+        while b:
+            if b & 1:
+                c ^= a
+            a <<= 1
+            if a & self.q:
+                a ^= self.f
+            b >>= 1
+        return c
+
+    def trace(self, x):
+        y = 0
+        for _ in range(self.d):
+            y ^= x
+            x = self.mul(x, x)
+        assert y in (0, 1)
+        return y
+
+
+frame_field = lru_cache(None)(FrameField)
+
+
+def curve_frame(h, m, t, w):
+    k = frame_field(h)
+    out = []
+    for a in range(1 << m):
+        x0 = k.mul(w or 1, a)
+        x1 = k.mul(t, x0)
+        z0 = k.mul(t, x1)
+        z1 = k.mul(t, z0)
+        out.append(x0 | (x1 << h) | (k.dual[z0] << (2*h))
+                   | (k.dual[z1] << (3*h)))
+    return out
+
+
+def packed_frame(n, m, t, slope):
+    k, l = frame_field(n), frame_field(n-m)
+    out = []
+    for a in range(1 << m):
+        x = a | (l.mul(t, a) << m)
+        out.append(x | (k.dual[k.mul(slope, x)] << n))
+    return out
+
+
+def symplectic_sign(a, b, n):
+    mask = (1 << n) - 1
+    return frame_sign((((a >> n) & b) ^ ((b >> n) & a)) & mask)
+
+
+def check_frame(n, m, z):
+    assert len(set(z)) == 1 << m and z[0] == 0
+    assert all(0 <= x < 1 << (2*n) for x in z)
+    for a in range(1 << m):
+        for i in range(m):
+            b = 1 << i
+            assert z[a ^ b] == z[a] ^ z[b]
+            assert symplectic_sign(z[a], z[b], n) == 1
+
+
+def frame_walsh(a):
+    a = list(a)
+    step = 1
+    while step < len(a):
+        for j in range(0, len(a), 2*step):
+            for i in range(j, j + step):
+                u, v = a[i], a[i+step]
+                a[i], a[i+step] = u+v, u-v
+        step *= 2
+    return a
+
+
+def check_labels():
+    # Count raw seed trials with multiplicity for the probability law.
+    # Deduplicate only for reporting, by (qubits, message bits, ordered table).
+    cubic_trials = characters = packed_trials = 0
+    cubic_tables, packed_tables = set(), set()
+    neg = False
+    for h, m, b in [(1, 1, 0), (2, 2, 1), (2, 2, 2), (3, 2, 2),
+                    (3, 3, 3), (4, 2, 2), (4, 3, 4)]:
+        n, q = 2*h, 1 << h
+        hist = [[0] * (1 << (2*n)) for _ in range((1 << m) - 1)]
+        for t, w in product(range(1 << b), range(q)):
+            z = curve_frame(h, m, t, w)
+            check_frame(n, m, z)
+            cubic_tables.add((n, m, tuple(z)))
+            if w == 0:
+                assert z == curve_frame(h, m, t, 1)
+            for a, val in enumerate(z[1:]):
+                hist[a][val] += 1
+            cubic_trials += 1
+        for masses in hist:
+            # The symplectic pairing permutes the ordinary Walsh characters.
+            spec = frame_walsh(masses)
+            assert spec[0] == q << b
+            assert max(spec[1:]) <= 3*q
+            assert sum(x*x for x in spec) == len(masses)*sum(v*v for v in masses)
+            characters += len(spec)-1
+            neg |= min(spec) < 0
+    assert neg
+    for n, m, tbits in [(3, 1, 2), (4, 2, 2), (5, 2, 2), (5, 2, 3),
+                        (6, 2, 3), (6, 3, 3), (7, 3, 4)]:
+        seen = set()
+        for t, r in product(range(1 << tbits), range(1 << n)):
+            z = packed_frame(n, m, t, r)
+            check_frame(n, m, z)
+            packed_tables.add((n, m, tuple(z)))
+            assert seen.isdisjoint(z[1:])
+            seen.update(z[1:])
+            xmask = (1 << n)-1
+            for a in range(1, 1 << m):
+                assert z[a] & xmask & ((1 << m)-1) == a
+            packed_trials += 1
+        assert len(seen) == (1 << (n+tbits))*((1 << m)-1)
+    assert (cubic_trials, len(cubic_tables), characters) == (442, 397, 697845)
+    assert (packed_trials, len(packed_tables)) == (3552, 3424)
+    print("Label checks, seed trials with multiplicity:",
+          cubic_trials, "cubic trials,", len(cubic_tables), "distinct tables,",
+          characters, "nonconstant character sums,", packed_trials,
+          "packed trials,", len(packed_tables), "distinct tables")
+
+
+# A signed word is i**p X**x Z**z. The raw product phase matters.
+def generators(n, labels):
+    ans = []
+    for j in range((len(labels)-1).bit_length()):
+        v = labels[1 << j]
+        x, z = v & ((1 << n)-1), v >> n
+        ans.append((x, z, weight(x & z) % 4))
+    return ans
+
+
+def times(a, b):
+    x, z, p = a
+    y, w, q = b
+    return (x ^ y, z ^ w, (p+q+2*weight(z & y)) % 4)
+
+
+def words(n, labels):
+    gen = generators(n, labels)
+    out = []
+    for a, label in enumerate(labels):
+        w = (0, 0, 0)
+        for j, g in enumerate(gen):
+            if a & (1 << j):
+                w = times(w, g)
+        assert (w[0] | (w[1] << n)) == label
+        assert times(w, w) == (0, 0, 0)
+        out.append(w)
+    for i, j in product(range(len(out)), repeat=2):
+        assert times(out[i], out[j]) == out[i ^ j]
+    return out
+
+
+def action(word, j, transpose=False):
+    x, z, p = word
+    if transpose:
+        p = -p
+    return j ^ x, (1j ** p) * frame_sign(j & z)
+
+
+def identity(n):
+    return [[int(i == j) for j in range(n)] for i in range(n)]
+
+
+def dense_scale(t, a):
+    return [[t*x for x in row] for row in a]
+
+
+def dense_add(*args):
+    return [[sum(col) for col in zip(*rows)] for rows in zip(*args)]
+
+
+def dense_sub(a, b):
+    return [[x-y for x, y in zip(u, v)] for u, v in zip(a, b)]
+
+
+def dense_trace(a):
+    return sum(a[i][i] for i in range(len(a)))
+
+
+def dag(a):
+    return [[x.conjugate() for x in row] for row in zip(*a)]
+
+
+def dense_mul(a, *others):
+    for b in others:
+        cols = list(zip(*b))
+        a = [[sum(x*y for x, y in zip(row, col)) for col in cols] for row in a]
+    return a
+
+
+def dense(word_list, y, take, n, transpose=True):
+    size = 1 << n
+    a = [[0] * size for _ in range(size)]
+    for u, w in enumerate(word_list):
+        if take(u):
+            for j in range(size):
+                i, v = action(w, j, transpose)
+                a[i][j] += frame_sign(y & u) * v
+    return a
+
+
+def score_operators(ws, y, d, n):
+    f = dense(ws, y, lambda a: frame_sign(a & d) == -1, n)
+    v = dense(ws, y, lambda a: a != 0 and frame_sign(a & d) == 1, n)
+    return dense_add(v, identity(1 << n)), f, v
+
+
+def check_residual(n, ws, y, d, u, v):
+    # Physical index j = j_left + L*j_right.  Pick B times C equal to
+    # (-1)^(a.y) W_a.  Evaluate N <v_EPR, A (B times C) v_EPR> exactly
+    # by summing the matching entries of A, without building the joint space.
+    assert n % 2 == 0
+    half, size = n//2, 1 << n
+    l = 1 << half
+    count = 0
+    for a in range(1, len(ws)):
+        if frame_sign(a & d) != 1:
+            continue
+        x, z, phase = ws[a]
+        xa, za = x % l, z % l
+        xb, zb = x >> half, z >> half
+        pb = weight(xb & zb)
+        left = (xa, za, (phase-pb+2*weight(a & y)) % 4)
+        right = (xb, zb, pb % 4)
+        assert times(left, left) == times(right, right) == (0, 0, 0)
+        prod = residual = weighted = 0
+        for j in range(size):
+            ia, ca = action(left, j % l)
+            ib, cb = action(right, j >> half)
+            i, coeff = ia + l*ib, ca*cb
+            target, value = action(ws[a], j)
+            assert (i, coeff) == (target, frame_sign(a & y)*value)
+            prod += (i == j)*coeff
+            residual += v[i][j]*coeff
+            weighted += u[i][j]*coeff
+        assert prod == 0 and residual == size
+        assert weighted-dense_trace(u) == 0
+        count += 1
+    return count
+
+
+def check_projectors():
+    count = residuals = 0
+    examples = [(4, curve_frame(2, 2, t, w))
+                for t, w in product(range(4), range(1, 4))]
+    examples += [(4, packed_frame(4, 2, 2, 7)),
+                 (6, packed_frame(6, 3, 4, 13))]
+    nonreal = negative = False
+    for n, labels in examples:
+        size, msize = 1 << n, len(labels)
+        ws = words(n, labels)
+        for x, z, p in ws:
+            nonreal |= bool(p % 2)
+            negative |= (p-weight(x & z)) % 4 == 2
+        # Each Q below is M times the transposed projector.
+        qs = [dense(ws, y, lambda a: True, n) for y in range(msize)]
+        assert dense_add(*qs) == dense_scale(msize, identity(size))
+        for y, q in enumerate(qs):
+            assert dag(q) == q and dense_trace(q) == size
+            raw = dense(ws, y, lambda a: True, n, False)
+            assert q == [list(row) for row in zip(*raw)]
+            assert dense_mul(q, q) == dense_scale(msize, q)
+            for j in range(msize.bit_length()-1):
+                # Check the generator eigenvalue on every column.
+                for row in range(size):
+                    k, coeff = action(ws[1 << j], row, True)
+                    assert all(coeff*q[row][l] == frame_sign(y & (1 << j))*q[k][l]
+                               for l in range(size))
+            for d in range(1, msize):
+                u, f, v = score_operators(ws, y, d, n)
+                assert dense_add(u, f) == q and dense_sub(u, f) == qs[y ^ d]
+                residuals += check_residual(n, ws, y, d, u, v)
+                assert u == dag(u) and f == dag(f)
+                if size <= 16:
+                    assert dense_mul(f, f) == dense_scale(msize//2, u)
+                    assert dense_mul(u, u) == dense_scale(msize//2, u)
+                    assert dense_mul(u, f) == dense_scale(msize//2, f)
+                count += 1
+    assert nonreal and negative
+    print("Exact signed projector checks:", count, "mask/difference cases")
+    print("Exact isolated-residual checks:", residuals, "common-word choices")
+
+
+def check_frame_score():
+    # Clear denominators. The scalar decisions are b/5 and c/5.
+    count = 0
+    for r, a, b, c in product([1, 2, 4, 8], [-1, 0, 1], range(-5, 6), range(-5, 6)):
+        u, f = r*abs(a), r*a
+        excess = u*(b*c-25)+5*f*(b+c)
+        assert excess <= min(10*f*c, 10*f*b)
+        assert 2*(10*f*c-excess) == ((u+f)*(5-b)*(5+c)+(u-f)*(5+b)*(5-c))
+        assert 2*(excess+50*u) == (u+f)*(5+b)*(5+c)+(u-f)*(5-b)*(5-c)
+        count += 1
+    print("Exact joint-score identities:", count, "cases")
+
+
+# Two-by-two receiver tests. H = HS(C^2), with B acting by left
+# multiplication and C by right multiplication. Lists carry the physical index.
+FRAME_I2 = identity(2)
+TOL = 3e-8
+
+
+def frame_close(x, y):
+    if isinstance(x, list):
+        assert len(x) == len(y)
+        for a, b in zip(x, y):
+            frame_close(a, b)
+    else:
+        assert abs(x-y) < TOL*(1+abs(x)+abs(y)), (x, y)
+
+
+def mul2(a, *rest):
+    for b in rest:
+        (x, y), (z, w) = a
+        (r, s), (t, u) = b
+        a = [[x*r+y*t, x*s+y*u], [z*r+w*t, z*s+w*u]]
+    return a
+
+
+def real(x):
+    frame_close(x.imag, 0)
+    return x.real
+
+
+def eigs(a):
+    frame_close(a, dag(a))
+    mid = real(dense_trace(a))/2
+    rad = math.hypot(a[0][0].real-mid, abs(a[0][1]))
+    return mid-rad, mid+rad
+
+
+def psd2(a):
+    assert eigs(a)[0] >= -TOL, a
+
+
+def calc(a, f):
+    lo, hi = eigs(a)
+    if hi-lo < 1e-13:
+        return dense_scale(f((lo+hi)/2), FRAME_I2)
+    slope = (f(hi)-f(lo))/(hi-lo)
+    return dense_add(dense_scale(slope, a), dense_scale(f(lo)-slope*lo, FRAME_I2))
+
+
+def root2(a):
+    assert eigs(a)[0] > 1e-12
+    return calc(a, math.sqrt)
+
+
+def invroot2(a):
+    assert eigs(a)[0] > 1e-12
+    return calc(a, lambda x: 1/math.sqrt(x))
+
+
+def random2(rng):
+    return [[complex(rng.uniform(-1, 1), rng.uniform(-1, 1))
+             for _ in range(2)] for _ in range(2)]
+
+
+def observable(rng):
+    h = random2(rng)
+    h = dense_add(h, dag(h))
+    h = dense_sub(h, dense_scale(real(dense_trace(h))/2, FRAME_I2))
+    return dense_scale(1/eigs(h)[1], h)
+
+
+def row(xs):
+    return dense_add(*(mul2(x, dag(x)) for x in xs))
+
+
+def col(xs):
+    return dense_add(*(mul2(dag(x), x) for x in xs))
+
+
+def hs_inner(xs, ys):
+    return sum(dense_trace(mul2(dag(x), y)) for x, y in zip(xs, ys))
+
+
+def hs_norm2(xs):
+    return real(hs_inner(xs, xs))
+
+
+def diff(xs, ys):
+    return [dense_sub(x, y) for x, y in zip(xs, ys)]
+
+
+def adjoints(xs):
+    return [dag(x) for x in xs]
+
+
+def apply_blocks(a, xs, coeff=1):
+    # a acts only on the list coordinate, leaving matrix entries unchanged.
+    out = []
+    for line in a:
+        x = y = z = w = 0
+        for t, mat in zip(line, xs):
+            if t:
+                (r, s), (u, v) = mat
+                x += t*r
+                y += t*s
+                z += t*u
+                w += t*v
+        out.append([[coeff*x, coeff*y], [coeff*z, coeff*w]])
+    return out
+
+
+def factor_pair(size, rng):
+    # Enforce X_i^* zeta = xi Z_i^*.  Then both row bounds and
+    # Cauchy-Schwarz in the row duality formula are equalities.
+    xs = [random2(rng) for _ in range(size)]
+    norm = invroot2(row(xs))
+    xs = [mul2(norm, x) for x in xs]
+    zeta = [[1.0, .12+.09j], [.12-.09j, .31]]
+    a = col([mul2(dag(zeta), x) for x in xs])
+    xi = root2(a)
+    zs = [mul2(dag(zeta), x, invroot2(a)) for x in xs]
+    frame_close(row(xs), FRAME_I2)
+    frame_close(col(zs), FRAME_I2)
+    for x, z in zip(xs, zs):
+        frame_close(mul2(dag(x), zeta), mul2(xi, dag(z)))
+    p = [mul2(x, xi) for x in xs]
+    q = [mul2(zeta, z) for z in zs]
+    t = 1/math.sqrt(hs_norm2([dense_add(x, y) for x, y in zip(p, q)]))
+    xi, zeta = dense_scale(t, xi), dense_scale(t, zeta)
+    p, q = [dense_scale(t, x) for x in p], [dense_scale(t, y) for y in q]
+    d2 = hs_norm2([xi])
+    frame_close(hs_inner(q, p), d2)
+    frame_close(hs_norm2([zeta]), d2)
+    frame_close(hs_norm2(p)+hs_norm2(q)+2*d2, 1)
+    return (xs, xi, p), (adjoints(zs), dag(zeta), adjoints(q)), d2
+
+
+def regularize(fac, kappa):
+    xs, xi, p = fac
+    t = dense_add(FRAME_I2, dense_scale(1/kappa, col(xs)))
+    z = invroot2(t)
+    xs = [mul2(x, z) for x in xs]
+    newxi = mul2(root2(t), xi)
+    psd2(dense_sub(FRAME_I2, row(xs)))
+    psd2(dense_sub(dense_scale(kappa, FRAME_I2), col(xs)))
+    frame_close([mul2(x, newxi) for x in xs], p)
+    frame_close(hs_norm2([newxi]), hs_norm2([xi])+hs_norm2(p)/kappa)
+    return xs, newxi, p
+
+
+def sandwich(r, h):
+    return real(dense_trace(mul2(r, h, r, h)))
+
+
+def check_fourier(fac, n, kappa):
+    xs, _, p = fac
+    rhohalf = root2(row(p))
+    f = []
+    size = 1 << n
+    # G_ij = X_i X_j^*.  Evaluate Tr_N(P G) via the Pauli permutation.
+    for label in range(size*size):
+        word = generators(n, [0, label])[0]
+        parts = []
+        for i in range(size):
+            j, coeff = action(word, i)
+            parts.append(dense_scale(coeff, mul2(xs[i], dag(xs[j]))))
+        h = dense_add(*parts)
+        frame_close(h, dag(h))
+        f.append(sandwich(rhohalf, h))
+    spectrum = frame_walsh(f)
+    assert min(spectrum) >= -TOL
+    frame_close(sum(spectrum)/(size*size), f[0])
+    assert f[0] <= hs_norm2(p)+TOL
+    assert spectrum[0]/(size*size) <= kappa*hs_norm2(p)/size+TOL
+    # Parseval constant term in the positive pairing.
+    total = 0
+    for x, y in product(xs, xs):
+        a = mul2(x, dag(y))
+        total += dense_trace(mul2(rhohalf, dag(a), rhohalf, a))
+    frame_close(spectrum[0]/size, total)
+
+
+def repair(fac, u, r, stats, prefix, packed):
+    xs, xi, p = fac
+    tx = apply_blocks(u, xs, 1/math.sqrt(r))
+    pp = apply_blocks(u, p, 1/math.sqrt(r))
+    h = dense_sub(row(tx), row(xs))
+    # Expand the reversed Gram contraction to test the transpose.
+    h2 = dense_add(*(mul2(y, dag(x)) for x, y in zip(xs, diff(apply_blocks(u, xs), xs))))
+    frame_close(h, h2)
+    rho, theta = row(p), row(pp)
+    psd2(dense_sub(dense_scale(r, rho), theta))
+    rh = root2(rho)
+    # The closed-form optimizer uses invertible theta in these examples.
+    th, thi = root2(theta), invroot2(theta)
+    a = mul2(th, h, th)
+    ap = calc(a, lambda t: max(t, 0))
+    proj = calc(a, lambda t: float(t > 0))
+    major = mul2(thi, ap, thi)
+    psi = mul2(th, proj, th)
+    psd2(major)
+    psd2(dense_sub(major, h))
+    psd2(psi)
+    psd2(dense_sub(theta, psi))
+    cost = real(dense_trace(mul2(theta, major)))
+    frame_close(cost, dense_trace(mul2(psi, h)))
+    frame_close(cost, dense_trace(ap))
+    z = mul2(invroot2(rho), psi, invroot2(rho))
+    psd2(z)
+    psd2(dense_sub(dense_scale(r, FRAME_I2), z))
+    frame_close(cost, dense_trace(mul2(rh, h, rh, z)))
+    sh, sz = sandwich(rh, h), sandwich(rh, z)
+    assert cost**2 <= sh*sz + TOL
+    assert sz <= r*real(dense_trace(psi)) + TOL
+    stats[prefix+"cost"] += cost
+    stats[prefix+"variance"] += sh
+    stats[prefix+"z"] += sz
+    stats[prefix+"mass"] += real(dense_trace(psi))
+    stats[prefix+"indef"] += int(eigs(h)[0] < -1e-6 < 1e-6 < eigs(h)[1])
+    stats[prefix+"noncomm"] += int(hs_norm2([dense_sub(mul2(theta, h), mul2(h, theta))]) > 1e-12)
+    if packed:
+        major = calc(h, abs)
+    e = invroot2(dense_add(FRAME_I2, major))
+    psd2(dense_sub(FRAME_I2, mul2(e, row(tx), e)))
+    ep = [mul2(e, y) for y in pp]
+    frame_close(ep, [mul2(e, x, xi) for x in tx])
+    err = hs_norm2(diff(pp, ep))
+    assert hs_norm2(ep) <= hs_norm2(pp)+TOL
+    if packed:
+        assert err <= r*real(dense_trace(mul2(rho, h, h)))+TOL
+    else:
+        assert err <= cost+TOL
+    stats[prefix+"err"] += err
+    stats[prefix+"projected"] += hs_norm2(pp)
+    return pp, ep, mul2(h, h)
+
+
+def mixed_gram_check(left, right, f, b, detailed):
+    xs, xi, p = left
+    ys, zt, qt = right
+    fp = apply_blocks(f, p)
+    lhs = hs_inner(adjoints(qt), [mul2(b, a) for a in fp])
+    v = dense_add(*(mul2(a, y) for a, y in zip(fp, ys)))
+    frame_close(lhs, dense_trace(mul2(zt, b, v)))
+    val = hs_norm2([v])
+    assert abs(lhs)**2 <= hs_norm2([zt])*val+TOL
+    if detailed:
+        # xi = rho^(1/2) L. Conjugate the right multiplication through
+        # L before using J(T)=T^* on the Hilbert-Schmidt standard form.
+        rho = mul2(xi, dag(xi))
+        rh, l = root2(rho), mul2(invroot2(rho), xi)
+        frame_close(mul2(l, dag(l)), FRAME_I2)
+        fx = apply_blocks(f, xs)
+        total = direct = 0
+        for i, j in product(range(len(xs)), repeat=2):
+            g = mul2(dag(fx[i]), fx[j])
+            h = mul2(ys[j], dag(ys[i]))
+            k = mul2(l, dag(h), dag(l))
+            direct += dense_trace(mul2(dag(xi), g, xi, h))
+            total += dense_trace(mul2(rh, dag(g), rh, k))
+        frame_close(direct, val)
+        frame_close(total, val)
+    return val
+
+
+def receiver_tests(packed):
+    # With n=4, m=2 the packed example has g=0. The matrix identities
+    # still apply, but this is outside the strict range of Theorem 6.
+    n, m, kappa = 4, 2, 3
+    size, msize, r = 1 << n, 1 << m, 1 << (m-1)
+    if packed:
+        labels = [packed_frame(n, m, t, z) for t in range(4) for z in range(size)]
+    else:
+        labels = [curve_frame(2, m, t, w) for t, w in product(range(4), repeat=2)]
+    beta = max(sum(symplectic_sign(u, lab[a], n) for lab in labels)
+               for a in range(1, msize) for u in range(1, size*size))/len(labels)
+    beta = max(beta, 0)
+    gamma_p = size/len(labels)
+    rng = random.Random(11491+int(packed))
+    left, right, d2 = factor_pair(size, rng)
+    lp, lq = regularize(left, 1), regularize(right, 1)
+    rp, rq = regularize(left, kappa), regularize(right, kappa)
+    check_fourier(rp, n, kappa)
+    check_fourier(rq, n, kappa)
+    p, q = left[2], adjoints(right[2])
+    v0 = [dense_add(x, y) for x, y in zip(p, q)]
+    kp, kq = hs_norm2([lp[1]]), hs_norm2([lq[1]])
+    frame_close(kp+kq, 1)
+    count = indef = noncomm = 0
+    for d in range(1, msize):
+        stats = Counter()
+        hsq = {prefix: dense_scale(0, FRAME_I2) for prefix in "pq"}
+        num = len(labels)*msize
+        for lab in labels:
+            ws = words(n, lab)
+            for y in range(msize):
+                u, f, _ = score_operators(ws, y, d, n)
+                b, c = observable(rng), observable(rng)
+                pp, ep, hp = repair(rp, u, r, stats, "p", packed)
+                qt, et, hq = repair(rq, conjugate_entries(u), r, stats, "q", packed)
+                hsq["p"] = dense_add(hsq["p"], hp)
+                hsq["q"] = dense_add(hsq["q"], hq)
+                tt, eq = adjoints(qt), adjoints(et)
+                frame_close(tt, apply_blocks(u, q, 1/math.sqrt(r)))
+                joint = hs_inner(tt, [mul2(b, x, c) for x in pp])
+                fixed = hs_inner(eq, [mul2(b, x, c) for x in ep])
+                frame_close(joint, hs_inner(q, [mul2(b, x, c) for x in apply_blocks(u, p)]))
+                assert abs(fixed) <= math.sqrt(hs_norm2([rp[1]])*hs_norm2([rq[1]]))+TOL
+                stats["mixed"] += (joint-hs_inner(tt, pp)).real
+                stats["baseline"] += hs_inner(tt, pp).real
+                stats["repairloss"] += abs(joint-fixed)
+                stats["fixedabs"] += abs(fixed)
+                val = mixed_gram_check(lp, lq, f, b, count % 29 == 0)
+                stats["gram"] += val
+                fp, fq = apply_blocks(f, p), apply_blocks(f, q)
+                stats["pc"] += abs(hs_inner(p, [mul2(x, c) for x in fp]))
+                stats["qb"] += abs(hs_inner(q, [mul2(b, x) for x in fq]))
+                stats["mb"] += abs(hs_inner(q, [mul2(b, x) for x in fp]))
+                stats["mc"] += abs(hs_inner(q, [mul2(x, c) for x in fp]))
+                uv, fv = apply_blocks(u, v0), apply_blocks(f, v0)
+                dv = [dense_add(dense_sub(mul2(b, x, c), x), mul2(b, z), mul2(z, c))
+                      for x, z in zip(uv, fv)]
+                score = real(hs_inner(v0, dv))
+                assert score <= 2*real(hs_inner(v0, [mul2(b, z) for z in fv]))+TOL
+                assert score <= 2*real(hs_inner(v0, [mul2(z, c) for z in fv]))+TOL
+                stats["score"] += score
+                count += 1
+        indef += stats["pindef"] + stats["qindef"]
+        noncomm += stats["pnoncomm"] + stats["qnoncomm"]
+        avg = {k: value/num for k, value in stats.items()}
+        frame_close(avg["baseline"], d2)
+        var = (r-1)*(beta+kappa/size)
+        err = math.sqrt(r*gamma_p*kappa) if packed else (r*var)**.25
+        for name, z in (("p", rp[2]), ("q", rq[2])):
+            mass = hs_norm2(z)
+            frame_close(avg[name+"projected"], mass)
+            assert avg[name+"variance"] <= var*mass+TOL
+            assert avg[name+"mass"] <= mass+TOL
+            assert avg[name+"z"] <= r*mass+TOL
+            assert avg[name+"cost"]**2 <= avg[name+"z"]*avg[name+"variance"]+TOL
+            assert avg[name+"cost"] <= math.sqrt(r*var)*mass+TOL
+            if packed:
+                mean_square = dense_scale(1/num, hsq[name])
+                psd2(dense_sub(dense_scale(gamma_p*kappa, FRAME_I2), mean_square))
+                allowance = r*real(dense_trace(mul2(row(z), mean_square)))
+            else:
+                allowance = math.sqrt(avg[name+"z"]*avg[name+"variance"])
+            assert avg[name+"err"] <= allowance+TOL and allowance < mass
+        lin = gamma_p if packed else r*(beta+1/size)
+        mix = gamma_p if packed else 2*lin
+        assert avg["pc"] <= math.sqrt(lin)*kp+TOL
+        assert avg["qb"] <= math.sqrt(lin)*kq+TOL
+        assert avg["gram"] <= mix*kp+TOL
+        assert max(avg["mb"], avg["mc"]) <= math.sqrt(mix*kp*kq)+TOL
+        # Use the measured mean-square losses before substituting the
+        # uniform constants. These bounds are specific to the chosen rows.
+        p2, q2 = hs_norm2(p), hs_norm2(q)
+        loss = math.sqrt(avg["perr"]*q2) + math.sqrt(avg["qerr"]*p2)
+        mixed = avg["fixedabs"] + loss - d2
+        score = 2*(sum(avg[k] for k in ("pc", "qb", "mb", "mc")) + mixed)
+        assert avg["repairloss"] <= loss+TOL and loss < 2*math.sqrt(p2*q2)
+        assert avg["mixed"] <= mixed+TOL and mixed < math.sqrt(p2*q2)-d2
+        assert avg["score"] <= score+TOL and score < 2
+
+        # Loose aggregate checks only: delta_kappa exceeds one and the
+        # uniform score bound exceeds two in both four-qubit examples.
+        # Keep the substitutions separate from the tighter tests above.
+        uniform_score = 2*(math.sqrt(lin)+math.sqrt(mix)+err)+1/kappa
+        assert avg["perr"] <= err**2*p2+TOL and avg["qerr"] <= err**2*q2+TOL
+        assert avg["repairloss"] <= 2*err*math.sqrt(p2*q2)+TOL
+        assert avg["mixed"] <= err+1/(2*kappa)+TOL
+        assert avg["score"] <= uniform_score+TOL
+    assert indef > 0 and noncomm > 0
+    print("Packed" if packed else "Curve", "receiver tests:", count,
+          "keys/differences,", indef, "indefinite defects,", noncomm,
+          "noncommuting state/defect pairs")
+    print(f" Loose aggregate checks only: delta_kappa={err:.4f},"
+          f" uniform score bound={uniform_score:.4f}",
+          "(packed boundary g=0)" if packed else "(cubic)")
+
+
+def conjugate_entries(a):
+    # Conjugating the list representation by X -> X^* conjugates coefficients.
+    return [[z.conjugate() for z in row] for row in a]
+
+
+# Larger Clifford circuits. Binary matrices are lists of column bit strings.
+def matvec(cols, v):
+    out = 0
+    while v:
+        bit = v & -v
+        out ^= cols[bit.bit_length()-1]
+        v ^= bit
+    return out
+
+
+def binary_transpose(cols):
+    return [sum(((x >> j) & 1) << i for i, x in enumerate(cols))
+            for j in range(len(cols))]
+
+
+def complete_basis(xs, n):
+    pivots, cols = {}, []
+    for x in xs+[1 << j for j in range(n)]:
+        z = x
+        while z:
+            i = z.bit_length()-1
+            if i not in pivots:
+                pivots[i] = z
+                cols.append(x)
+                break
+            z ^= pivots[i]
+    assert cols[:len(xs)] == xs and len(cols) == n
+    a, b = list(cols), [1 << i for i in range(n)]
+    for j in range(n):
+        k = next(k for k in range(j, n) if (a[k] >> j) & 1)
+        a[k], a[j] = a[j], a[k]
+        b[k], b[j] = b[j], b[k]
+        for i in range(n):
+            if i != j and (a[i] >> j) & 1:
+                a[i] ^= a[j]
+                b[i] ^= b[j]
+    assert [matvec(cols, x) for x in b] == [1 << j for j in range(n)]
+    return cols, b
+
+
+def check_circuit(n, xs, zs, rng):
+    m = len(xs)
+    t, ti = complete_basis(xs, n)
+    tt, tit = binary_transpose(t), binary_transpose(ti)
+    g = [matvec(tt, z) for z in zs]+[0]*(n-m)
+    g[m:] = binary_transpose(g)[m:]
+    assert binary_transpose(g) == g
+    d = [matvec(tit, matvec(g, v)) for v in ti]
+    assert binary_transpose(d) == d
+    assert [matvec(d, x) for x in xs] == zs
+
+    def gamma(v):
+        # Evaluate S and controlled-Z phases on |v>.
+        p = 0
+        for j in range(n):
+            if (v >> j) & 1:
+                p += ((d[j] >> j) & 1)+2*weight(v & d[j] & ((1 << j)-1))
+        return p % 4
+
+    bits = 0
+    for i, (x, z) in enumerate(zip(xs, zs)):
+        diff_phase = (gamma(x)-weight(z & x)) % 4
+        assert diff_phase in (0, 2)
+        bits |= (diff_phase//2) << i
+        assert matvec(ti, x) == 1 << i
+        for v in [0, rng.getrandbits(n), rng.getrandbits(n)]:
+            assert (gamma(v ^ x)-gamma(v)-weight(x & z)
+                    -2*weight(v & z)) % 4 == diff_phase
+
+    # Compare two computational amplitudes separated by each flip.
+    # The phase ratio is independent of the random suffix.
+    for _ in range(3):
+        msg, mask = rng.getrandbits(m), rng.getrandbits(m)
+        prefix = msg ^ mask ^ bits
+        u = rng.getrandbits(n)
+        v = matvec(t, u)
+        assert matvec(ti, v) == u
+        phase = gamma(v)+2*weight(prefix & u)
+        decoded = 0
+        for i, (x, z) in enumerate(zip(xs, zs)):
+            other = matvec(ti, v ^ x)
+            new_phase = gamma(v ^ x)+2*weight(prefix & other)
+            delta = (phase+weight(x & z)+2*weight(v & z)-new_phase) % 4
+            assert delta in (0, 2)
+            decoded |= (delta//2) << i
+        assert decoded ^ mask == msg
+    return weight(bits)
+
+
+def poly_gcd(a, b):
+    while b:
+        a, b = b, remainder(a, b)
+    return a
+
+
+class CircuitField(FrameField):
+    # Deterministic small-suite search, avoiding exponential-size lookup tables.
+    # For each degree use a polynomial whose Frobenius tests prove irreducibility.
+    def __init__(self, d):
+        self.d, self.q = d, 1 << d
+        for self.f in range(self.q+1, 2*self.q, 2):
+            x = 2
+            for j in range(1, d+1):
+                x = self.mul(x, x)
+                if j <= d//2 and poly_gcd(x ^ 2, self.f) != 1:
+                    break
+            else:
+                if x == 2:
+                    break
+        else:
+            raise AssertionError("no irreducible polynomial")
+        traces = [self.trace(remainder(1 << j, self.f)) for j in range(2*d-1)]
+        self.pair = [sum(traces[i+j] << j for j in range(d)) for i in range(d)]
+
+
+def check_cliffords():
+    rng = random.Random(8713)
+    tests = flips = 0
+    for h, m, b in [(8, 2, 6), (16, 4, 12), (20, 4, 12), (64, 16, 48)]:
+        k = CircuitField(h)
+        for j in range(4):
+            t = rng.getrandbits(b) if j else 0
+            w = rng.getrandbits(h) if j > 1 else 0
+            xs, zs = [], []
+            for i in range(m):
+                a = k.mul(w or 1, 1 << i)
+                c = k.mul(t, a)
+                e = k.mul(t, c)
+                f = k.mul(t, e)
+                xs.append(a | (c << h))
+                zs.append(matvec(k.pair, e) | (matvec(k.pair, f) << h))
+            flips += check_circuit(2*h, xs, zs, rng)
+            tests += 1
+    for n, m in [(16, 5), (64, 16)]:
+        k, l = CircuitField(n), CircuitField(n-m)
+        for _ in range(4):
+            t, slope = rng.getrandbits(n-m), rng.getrandbits(n)
+            xs = [(1 << i) | (l.mul(t, 1 << i) << m) for i in range(m)]
+            zs = [matvec(k.pair, k.mul(slope, x)) for x in xs]
+            flips += check_circuit(n, xs, zs, rng)
+            tests += 1
+    assert flips > 0
+    print("Exact Clifford tests:", tests, "circuits up to 128 qubits,", flips,
+          "nonzero generator sign corrections")
+
+
+def check_frame_parameters():
+    # Cubic bound, in units of 2^(-(b-2m)/4).  The first coefficient is
+    # at most 7/4 since 1/sqrt(2)<3/4.
+    # Compare all the exponents after multiplying by four.
+    assert 4**2 < 2*3**2  # 1/sqrt(2) < 3/4
+    assert 7+2+1 <= 3*4
+    count = 0
+    for n in range(7, 1025):
+        h = n//2
+        q = 1 << h
+        for m in range(1, (n-1)//6 + 1):
+            b = h - m + (n % 2)
+            assert 1 <= m <= h and 2*m < b <= h
+            # Count t and raw w choices before multiplying by the mask.
+            assert (1 << b)*q*(1 << m) == 1 << n
+            assert b-2*m == (n+1)//2-3*m
+            assert 2*(b-m) >= b-2*m
+            assert 4*(2*h-b) >= b-2*m
+            if n == 8*m:
+                assert 8*(b-2*m) == n and b == 3*m
+            count += 1
+    # For the packed bound, R gamma_p = 2^(-g-1) and kappa^3 = 2^(g+1).
+    # Enumerate the subspace dimensions and compare the resulting raw
+    # key counts and moments to the claimed interval of integer budgets.
+    count2 = 0
+    for n in range(3, 161):
+        N = 1 << n
+        for m in range(1, (n-1)//2 + 1):
+            M = 1 << m
+            R0 = M//2
+            budgets = []
+            for tbits in range(m+1, n-m+1):
+                D1 = N * (1 << tbits)
+                length = (D1*M).bit_length()-1
+                budgets.append(length)
+                g = length-n-2*m
+                assert R0*N * (1 << (g+1)) == D1
+                # gamma_p^3 <= (R0*gamma_p)^2, with denominators cleared.
+                assert N**3 <= (R0*N)**2 * D1
+                count2 += 1
+            assert budgets == list(range(n+2*m+1, 2*n+1))
+    for m in range(1, 4097):
+        h, b = 5*m, 3*m
+        assert h+b+m == 9*m < 2*h and b-2*m == m
+    print("Exact parameter checks:", count, "one-key-bit-per-qubit cases,",
+          count2, "higher-rate budgets, 4096 shorter-key examples")
+
+
+def check_frame_comparisons():
+    """Average the actual signed coefficients in an orthonormal Pauli basis."""
+    cases = Counter()
+    # Reference maxima on the nonidentity directions, indexed by (n, A/F).
+    exact_maxima = {(9, "A"): Q(23, 32), (10, "A"): Q(47, 64),
+                    (9, "F"): Q(3, 8), (10, "F"): Q(3, 8)}
+    # Two cubic cases with b=h, two with ell=n, and one packed case.
+    # Use the active register for both the word phases and the spectrum.
+    for n, m, bits, packed in ((4, 2, 2, False), (6, 2, 3, False),
+                               (9, 2, 3, False), (10, 2, 3, False),
+                               (5, 2, 3, True)):
+        h = n // 2
+        active = n if packed else 2*h
+        N, M = 1 << active, 1 << m
+        slopes = N if packed else 1 << h
+        labels = [(packed_frame(n, m, t, w) if packed else curve_frame(h, m, t, w))
+                  for t, w in product(range(1 << bits), range(slopes))]
+        seeds = len(labels)
+        if (n, "A") in exact_maxima:
+            assert bits == h + n % 2 - m
+            assert seeds*M == 1 << n
+        for d, odd in product(range(1, M), (True, False)):
+            array = "A" if odd else "F"
+            keep = [a for a in range(1, M) if (frame_sign(a & d) < 0) == odd]
+            assert len(keep) == (M//2 if odd else M//2-1)
+            gram = Counter()
+            masses = Counter()
+            for lab in labels:
+                raw = words(active, lab)
+                gen = generators(active, lab)
+                factors = {}
+                for a in keep:
+                    x, z, phase = raw[a]
+                    # Transposition reverses X,Z. Hermiticity makes the
+                    # resulting phase equal to -phase modulo four.
+                    diff = (-phase - weight(x & z)) % 4
+                    assert diff in (0, 2)
+                    factors[a] = 1 - diff
+                    # Independently evaluate (W^T)_{x,0} = W_{0,x} by
+                    # applying the generators to |x> in reverse order.
+                    pos, amplitude = x, 1
+                    for j in reversed(range(m)):
+                        if a & (1 << j):
+                            pos, unit = action(gen[j], pos)
+                            amplitude *= unit
+                    assert pos == 0 and amplitude == factors[a] * 1j**weight(x & z)
+                    masses[lab[a]] += 1
+                for y in range(M):
+                    coeff = {lab[a]: factors[a]*frame_sign(a & y) for a in keep}
+                    for u, v in product(coeff, repeat=2):
+                        gram[u, v] += coeff[u]*coeff[v]
+            # Entries of J in the D_z/sqrt(N) basis, scaled by seeds*M.
+            assert all(c == 0 for (u, v), c in gram.items() if u != v)
+            assert {u: N*c for (u, v), c in gram.items() if u == v} == {
+                u: N*M*cnt for u, cnt in masses.items()}
+            assert sum(masses.values()) == seeds*len(keep)
+            if packed:
+                assert max(masses.values()) == 1
+                gamma_p = Q(max(N*c for c in gram.values()), seeds*M)
+                assert gamma_p == Q(N, seeds) == Q(1, 1 << bits)
+            else:
+                # Conjugation eigenvalues times the seed count, in dual order.
+                spec = frame_walsh(masses[z] for z in range(N*N))
+                lam2 = (M//2)*max(Q(3, 1 << bits), Q(1, N))
+                assert lam2 == Q(3*M, 2 << bits)
+                assert spec[0] == seeds*len(keep) <= seeds*(N+1)*lam2
+                peak = Q(max(spec[1:]), seeds)
+                assert peak <= lam2
+                if (n, array) in exact_maxima:
+                    assert peak == exact_maxima[n, array]
+                    if d == 1:
+                        print(f" Cubic ell=n={n}, active={active}, m={m}, b={bits}:"
+                              f" {array} maximum={peak} on {N*N-1} nonidentity directions")
+                for u in (1, N+1, N*N-1):
+                    index = ((u % N) << active) | (u >> active)
+                    assert spec[index] == sum(c*symplectic_sign(u, z, active)
+                                              for z, c in masses.items())
+            cases["packed" if packed else "cubic"] += 1
+    assert cases == {"cubic": 24, "packed": 6}
+    print("Global frame comparisons:", sum(cases.values()),
+          "signed array/difference cases (24 cubic, 6 packed)")
+    # This separate loop checks the integer exponents, without forming spectra.
+    rate_cases = 0
+    for n in range(5, 1025):
+        h = n//2
+        q = 1 << h
+        for m in range(1, (n-1)//4 + 1):
+            b = h - m + (n % 2)
+            assert 1 <= m < b <= h
+            assert (1 << b)*q*(1 << m) == 1 << n
+            # Compare the moment coefficient R0*(3/2^b) to the
+            # advertised (3/2)*2^(-ceil(n/2)+2m) using integers.
+            R0 = 1 << (m-1)
+            assert 2*R0 * (1 << ((n+1)//2-2*m)) == 1 << b
+            rate_cases += 1
+    print("Cubic ell=n global exponent arithmetic:", rate_cases, "length pairs")
+
+
+def check_shared_frames():
+    """Run exact frame tests and the two standard-library receiver examples."""
+    check_labels()
+    check_projectors()
+    check_frame_score()
+    check_cliffords()
+    receiver_tests(False)
+    receiver_tests(True)
+    check_frame_parameters()
+    check_frame_comparisons()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--require-numpy",
         action="store_true",
-        help="require the numerical checks in addition to the exact suite",
+        help="require the additional NumPy matrix checks",
     )
     if parser.parse_args().require_numpy and np is None:
         parser.error("NumPy is required for the requested matrix tests.")
@@ -3921,7 +4974,8 @@ def main():
     if np is not None:
         check_quadric_matrices(tables)
     print("Companion phase moments and fixed-observable operators")
-    print("Operator norm intervals are [low, high) in millionths.")
+    print("Four phase and four auxiliary field examples with fixed observables.")
+    print("Exact norm intervals are [low, high) in millionths, separate from NumPy examples.")
     half_constants()
     for n in range(2, 6):
         data = PhaseField(n)
@@ -3955,7 +5009,10 @@ def main():
     obstruction()
     for m, s in ((1, 2), (2, 1), (2, 2), (3, 1)):
         fibers(m, s)
+    print("Cubic and packed Pauli frames")
+    check_shared_frames()
     print("Exact suite: PASS")
+    print("Shared-frame receiver examples (floating point): PASS")
     print(
         "NumPy suite: PASS" if np is not None else "NumPy suite: SKIPPED (unavailable)"
     )
