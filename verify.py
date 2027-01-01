@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Finite checks for linear-key information-theoretic unclonable encryption.
+"""Finite checks for linear-key unclonable encryption with commuting receivers.
 
 Run with Python 3.8+ and assertions enabled. The standard library suffices
 for the exact checks and the floating-point tests of the shared frames.
@@ -1747,13 +1747,35 @@ def check_scalar():
                 aa *= Q(2 * k - 1, N + 2 * k - 1)
                 assert aa <= Q(math.prod(range(1, 2 * k, 2)), N**k)
             for L in {1, r, 2 * r}:
-                # log 2 < 1 and log 9 < 3, C=5 in the finite-list bound.
+                # Auxiliary loose tail estimate. Lemma 27 is checked separately.
                 assert 1 + m + L * B + 6 * N < Q(25 * (N + L * (1 << m)), 2)
     assert 2 - 3 * (Q(1, 8) + 4 * Q(1, 32)) >= 1
     for j in range(1001):
         u = Q(j, 50)
         assert max(0, u - 1) ** 2 <= u**4 / 16
     print("Scalar tails, Gram normalizations and key-bound constants passed")
+
+
+def check_list_exponent():
+    """Appendix E, Lemma 27: bound the log prefactor by 5N + LM/2."""
+    # Positive Taylor terms certify ln 2 < 7/10 and ln 9 < 11/5.
+    for x, target in ((Q(7, 10), 2), (Q(11, 5), 9)):
+        assert sum(x**j / math.factorial(j) for j in range(11)) > target
+    cases = 0
+    for n in range(2, 257):
+        N = 1 << n
+        for m in range(1, n):
+            M, r = 1 << m, 1 << (n - m)
+            lengths = {1, r, 2*r}
+            if r >= 8:
+                lengths.add(r // 8)
+            for L in lengths:
+                # Multiply (1+m) ln 2 + 2N ln 9 + (LM/2) ln 2 by 20.
+                LM = L * M
+                assert 14*(1+m) + 88*N + 7*LM < 100*N + 10*LM, (n, m, L)
+                cases += 1
+    assert cases == 129798
+    print(f"Lemma 27 strict union bound: {cases} integer comparisons passed.")
 
 
 # Further finite identities for comparison and regression testing.
@@ -3359,8 +3381,8 @@ def check_symbols():
           assignments, "field assignments")
 
 
-# Small matrices in the remainder of the file have dyadic real/imaginary
-# parts. Even the largest unscaled sums below have fewer than 53 bits.
+# In the successive-measurement tests, the small complex matrices have
+# dyadic components and their unscaled component sums use fewer than 53 bits.
 def matrix_adjoint(a):
     return [[x.conjugate() for x in row] for row in zip(*a)]
 
@@ -4534,7 +4556,7 @@ def mixed_gram_check(left, right, f, b, detailed):
 
 def receiver_tests(packed):
     # With n=4, m=2 the packed example has g=0. The matrix identities
-    # still apply, but this is outside the strict range of Theorem 6.
+    # still apply, but this is outside the strict range of the packed frame theorem.
     n, m, kappa = 4, 2, 3
     size, msize, r = 1 << n, 1 << m, 1 << (m-1)
     if packed:
@@ -4957,6 +4979,610 @@ def check_shared_frames():
     check_frame_comparisons()
 
 
+# Joint recovery. These checks use polynomial coefficients without reduction,
+# with integer pairs for Gaussian integers and fractions for the row tests.
+def require(ok, *details):
+    if not ok:
+        raise AssertionError(details)
+
+
+def popcount(x):
+    return bin(x).count("1")
+
+
+def hash_parity(x):
+    return popcount(x) & 1
+
+
+def polynomial_sign(x):
+    return 1 - 2 * hash_parity(x)
+
+
+def poly_product(x, y):
+    """Polynomial product without reduction in F_2[t]."""
+    z = 0
+    while y:
+        if y & 1:
+            z ^= x
+        x <<= 1
+        y >>= 1
+    return z
+
+
+def poly_cube(x):
+    return poly_product(poly_product(x, x), x)
+
+
+def key_part_lengths(m, s):
+    n = m + s
+    return (m, n - 1, s + 2 * m - 2, 2 * n - 1, 3 * n - 2)
+
+
+def hash_forms(m, s, x):
+    """Rows acting on the concatenation of tapes r,d."""
+    nr = m + s - 1
+    base = x | (poly_product(x, x) << nr)
+    return tuple(base << i for i in range(s))
+
+
+def linear_hash(m, s, r, d, x):
+    out = 0
+    for i in range(s):
+        for j in range(m):
+            if x >> j & 1:
+                out ^= (((r >> (i + j)) ^ (d >> (i + 2 * j))) & 1) << i
+    return out
+
+
+def hash_rank(rows):
+    pivots = {}
+    for word in rows:
+        while word:
+            i = word.bit_length() - 1
+            if i not in pivots:
+                pivots[i] = word
+                break
+            word ^= pivots[i]
+    return len(pivots)
+
+
+def check_hash():
+    singles = pairs = 0
+    for m in range(1, 7):
+        for s in (1, 2, 3, 4, 7, 11):
+            table = [hash_forms(m, s, x) for x in range(1, 1 << m)]
+            for rows in table:
+                require(hash_rank(rows) == s, "single rank", m, s, rows)
+                singles += 1
+            for x, y in combinations(table, 2):
+                require(hash_rank(x + y) == 2 * s, "pair rank", m, s, x, y)
+                pairs += 1
+
+    # For a fixed pair count every fiber, including all extensions.
+    m, s = 2, 3
+    _, nr, nd, _, _ = key_part_lengths(m, s)
+    fibers = Counter()
+    for r, d in product(range(1 << nr), range(1 << nd)):
+        values = []
+        for x in (1, 3):
+            value = linear_hash(m, s, r, d, x)
+            from_forms = sum(hash_parity(row & (r | (d << nr))) << i
+                             for i, row in enumerate(hash_forms(m, s, x)))
+            require(value == from_forms)
+            values.append(value)
+        x, y = values
+        fibers[x & 1, y & 1, x >> 1, y >> 1] += 1
+    require(len(fibers) == 1 << (2 * s))
+    require(set(fibers.values()) == {1 << (nr + nd - 2 * s)})
+    return singles, pairs, len(fibers)
+
+
+def hankel_exponent(n, b, y):
+    coords = [i for i in range(n) if y >> i & 1]
+    return sum((b >> (i + j)) & 1 for i in coords for j in coords) % 4
+
+
+def polynomial_exponent(n, b, c, y):
+    return (hankel_exponent(n, b, y) + 2 * hash_parity(c & poly_cube(y))) % 4
+
+
+def gate_exponent(n, b, c, y):
+    # Independent diagonal circuit from the gate description.
+    out = 0
+    for i in range(n):
+        if not y >> i & 1:
+            continue
+        out += b >> (2 * i) & 1
+        for j in range(i + 1, n):
+            out += 2 * (y >> j & 1) * (b >> (i + j) & 1)
+        for j in range(n):
+            out += 2 * (y >> j & 1) * (c >> (i + 2 * j) & 1)
+    return out % 4
+
+
+def check_phases():
+    polar = triples = 0
+    for n in range(1, 5):
+        domain = range(1 << n)
+        for b in range(1 << (2 * n - 1)):
+            q = [hankel_exponent(n, b, y) for y in domain]
+            for x, y in product(domain, repeat=2):
+                require((q[x ^ y] - q[x] - q[y]) % 4 == 2 * hash_parity(b & poly_product(x, y)))
+                polar += 1
+    for n in range(1, 7):
+        seen = set()
+        for x, y, z in combinations_with_replacement(range(1 << n), 3):
+            sig1 = x ^ y ^ z
+            sig2 = poly_product(x, y) ^ poly_product(y, z) ^ poly_product(z, x)
+            cubes = poly_cube(x) ^ poly_cube(y) ^ poly_cube(z)
+            require(cubes == poly_cube(sig1) ^ poly_product(sig1, sig2)
+                    ^ poly_product(poly_product(x, y), z))
+            data = sig1, sig2, cubes
+            require(data not in seen, "triple collision", n, data)
+            seen.add(data)
+            triples += 1
+    return polar, triples
+
+
+FOURTH_ROOTS = ((1, 0), (0, 1), (-1, 0), (0, -1))
+
+
+def check_recovery_circuit(m, s, key):
+    """Amplitudes are powers of i with the common 1/sqrt(N) suppressed."""
+    w, r, d, b, c = key
+    n = m + s
+    N = 1 << n
+    M = 1 << m
+    L = [linear_hash(m, s, r, d, u) for u in range(M)]
+    phases = [polynomial_exponent(n, b, c, i) for i in range(N)]
+    require(phases == [gate_exponent(n, b, c, i) for i in range(N)])
+    inputs = set()
+    for z in range(M):
+        amplitudes = []
+        for v in range(1 << s):
+            transpose_v = sum(hash_parity(L[1 << j] & v) << j for j in range(m))
+            word = (z ^ w ^ transpose_v) | (v << m)
+            inputs.add(word)
+            amp = [(phases[i] + 2 * hash_parity(i & word)) % 4 for i in range(N)]
+            amplitudes.append(amp)
+
+            # Undo the phase and use the complete inverse Walsh matrix.
+            recovered = []
+            for t in range(N):
+                vals = [FOURTH_ROOTS[(amp[i] - phases[i] + 2 * hash_parity(t & i)) % 4]
+                        for i in range(N)]
+                coeff = tuple(map(sum, zip(*vals)))
+                require(coeff in ((0, 0), (N, 0)))
+                if coeff == (N, 0):
+                    recovered.append(t)
+            require(recovered == [word])
+            suffix = recovered[0] >> m
+            decoded = (recovered[0] & (M - 1)) ^ w
+            for j in range(m):
+                decoded ^= hash_parity(suffix & L[1 << j]) << j
+            require(decoded == z)
+        for i, j in product(range(N), repeat=2):
+            vals = [FOURTH_ROOTS[(a[j] - a[i]) % 4] for a in amplitudes]
+            actual = tuple(map(sum, zip(*vals)))
+            u = (i ^ j) & (M - 1)
+            exp = (phases[j] - phases[i] + 2 * hash_parity((z ^ w) & u)) % 4
+            factor = (1 << s) if L[u] == (i ^ j) >> m else 0
+            require(actual == tuple(factor * t for t in FOURTH_ROOTS[exp]), "transpose", i, j)
+    require(inputs == set(range(N)))
+
+
+def check_recovery_circuits():
+    total = 0
+    for key in product(*(range(1 << length) for length in key_part_lengths(1, 1))):
+        check_recovery_circuit(1, 1, key)
+        total += 1
+    for m, s in ((2, 1), (2, 2), (3, 1), (1, 3)):
+        for i in range(8):
+            key = tuple(((37 * i + 19 * j + 7) ** 3 + 11 * i * j) % (1 << length)
+                        for j, length in enumerate(key_part_lengths(m, s)))
+            check_recovery_circuit(m, s, key)
+            total += 1
+    return total
+
+
+def phase_tape_sum(exps):
+    """Sum i^(dot(tape,exps)) over all binary tapes, without rounding."""
+    re, im = 1, 0
+    for z in exps:
+        u, v = FOURTH_ROOTS[z % 4]
+        re, im = re * (1 + u) - im * v, im * (1 + u) + re * v
+    return re, im
+
+
+def ordered_entry_moments():
+    """Sum over all 2^19 keys at m=2,s=1 via exact factorization.
+
+    Test every ordered 1-, 2- and 3-edge word away from the zero
+    diagonal. Use all hash tapes and the actual phase for each basis
+    bit. This computation does not use the multiset criterion to sum.
+    """
+    m, s, n = 2, 1, 3
+    wlen, nr, nd, nb, nc = key_part_lengths(m, s)
+    M, N = 1 << m, 1 << n
+    total = 1 << sum(key_part_lengths(m, s))
+    require(total == 1 << 19)
+    edges = [(i, j) for i in range(N) for j in range(N) if i != j]
+    graph, angle, fixed = {}, {}, {}
+    z = 2
+    for edge in edges:
+        i, j = edge
+        u = (i ^ j) & (M - 1)
+        mask = 0
+        for r, d in product(range(1 << nr), range(1 << nd)):
+            if linear_hash(m, s, r, d, u) == ((i ^ j) >> m):
+                mask |= 1 << (r | (d << nr))
+        graph[edge] = mask
+        coeffs = [2 * (u >> h & 1) for h in range(wlen)]
+        coeffs += [hankel_exponent(n, 1 << h, j) - hankel_exponent(n, 1 << h, i)
+                   for h in range(nb)]
+        coeffs += [polynomial_exponent(n, 0, 1 << h, j) - polynomial_exponent(n, 0, 1 << h, i)
+                   for h in range(nc)]
+        angle[edge] = tuple(coeffs)
+        fixed[edge] = polynomial_sign(z & u)
+
+    def word_sum(word):
+        mask = (1 << (1 << (nr + nd))) - 1
+        sign = 1
+        for edge in word:
+            mask &= graph[edge]
+            if not mask:
+                return 0, 0
+            sign *= fixed[edge]
+        deg = map(sum, zip(*(angle[edge] for edge in word)))
+        re, im = phase_tape_sum(deg)
+        factor = sign * popcount(mask)
+        return factor * re, factor * im
+
+    def triangle(word):
+        (i, j), (a, b), (c, d) = word
+        if a != j:
+            (a, b), (c, d) = (c, d), (a, b)
+        return (j == a and b == c and d == i
+                and len({x & (M - 1) for x in (i, j, b)}) == 3)
+
+    second, third = {}, {}
+    count = 0
+    for degree in (1, 2, 3):
+        for word in product(edges, repeat=degree):
+            actual = word_sum(word)
+            expected = 0
+            if degree == 2:
+                (i, j), reverse = word
+                if reverse == (j, i) and (i ^ j) & (M - 1):
+                    expected = total >> s
+                if actual[0]:
+                    second[word] = actual[0]
+            if degree == 3:
+                if triangle(word):
+                    expected = total >> (2 * s)
+                if actual[0]:
+                    third[word] = actual[0]
+            require(actual == (expected, 0), "entry moment", word, actual, expected)
+            count += 1
+    require(len(second) == 48 and len(third) == 384)
+    return total, second, third, count
+
+
+# Small real matrices. The scalar entries are integers or fractions.
+RECOVERY_I2 = ((1, 0), (0, 1))
+RECOVERY_ZERO2 = ((0, 0), (0, 0))
+
+
+def rat_scale(c, a):
+    return tuple(tuple(c * x for x in row) for row in a)
+
+
+def rat_add(a, b):
+    return tuple(tuple(x + y for x, y in zip(ra, rb)) for ra, rb in zip(a, b))
+
+
+def rat_sub(a, b):
+    return rat_add(a, rat_scale(-1, b))
+
+
+def matrix_sum(items):
+    out = RECOVERY_ZERO2
+    for a in items:
+        out = rat_add(out, a)
+    return out
+
+
+def rat_transpose(a):
+    return tuple(zip(*a))
+
+
+def rat_dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def rat_product(a, *args):
+    for b in args:
+        bt = rat_transpose(b)
+        a = tuple(tuple(rat_dot(ra, cb) for cb in bt) for ra in a)
+    return a
+
+
+def rat_action(a, x):
+    return tuple(rat_dot(row, x) for row in a)
+
+
+def rat_tensor(a, b):
+    return tuple(tuple(x * y for x in ra for y in rb) for ra in a for rb in b)
+
+
+def rat_psd2(a):
+    (x, y), (z, w) = a
+    return y == z and x >= 0 and w >= 0 and x * w >= y * y
+
+
+def check_ordered_moments(total, second, third):
+    """Verify (17)-(19) with a noncommuting row. The denominator of each
+    row entry is h. All moment matrices below are cleared of denominators.
+    """
+    h = 8
+    raw = (
+        ((1, 2), (0, -1)), ((0, 1), (2, 1)),
+        ((1, -1), (1, 0)), ((-2, 0), (1, 2)),
+        ((0, -2), (1, 1)), ((1, 2), (1, -2)),
+        ((2, 0), (0, 1)), ((-1, 1), (1, 2)),
+    )
+    row = matrix_sum(rat_product(a, rat_transpose(a)) for a in raw)
+    col = matrix_sum(rat_product(rat_transpose(a), a) for a in raw)
+    require(rat_psd2(rat_sub(rat_scale(h ** 2, RECOVERY_I2), row)))
+    require(rat_psd2(rat_sub(rat_scale(h ** 2, RECOVERY_I2), col)))  # u = 1
+    groups = [matrix_sum(rat_product(rat_transpose(raw[i]), raw[i]) for i in (j, j + 4))
+              for j in range(4)]
+    require(rat_product(groups[0], groups[1]) != rat_product(groups[1], groups[0]))
+
+    # The factor on a directed edge (i,j) of F is A_j A_i^*.
+    coeff = {(i, j): rat_product(raw[j], rat_transpose(raw[i])) for i, j in product(range(8), repeat=2)}
+    eg2 = matrix_sum(rat_scale(num, rat_product(coeff[a], coeff[b]))
+                     for (a, b), num in second.items())
+    require(rat_psd2(eg2))
+    require(rat_psd2(rat_sub(rat_scale(total * h ** 4 // 2, RECOVERY_I2), eg2)))
+    base = matrix_sum(rat_product(rat_transpose(a), eg2, a) for a in raw)
+    centered = matrix_sum(rat_scale(num, rat_product(rat_transpose(raw[i]), coeff[a], coeff[b], raw[k]))
+                          for ((i, k), a, b), num in third.items())
+    s1, s2 = RECOVERY_ZERO2, RECOVERY_ZERO2
+    for i, k, j in product(range(8), repeat=3):
+        if len({i % 4, k % 4, j % 4}) == 3:
+            x, y, z = raw[i], raw[k], raw[j]
+            s1 = rat_add(s1, rat_product(rat_transpose(x), x, rat_transpose(z), z, rat_transpose(y), y))
+            s2 = rat_add(s2, rat_product(rat_transpose(x), z, rat_transpose(y), x, rat_transpose(z), y))
+    require(s1 != RECOVERY_ZERO2 and s2 != RECOVERY_ZERO2 and s1 != s2, "distinguish both orders")
+    require(centered == rat_scale(total // 4, rat_add(s1, s2)), "triangle expansion")
+    require(rat_psd2(rat_sub(rat_scale(4 * h ** 4, col), s1)))
+    require(rat_psd2(rat_sub(rat_scale(h ** 4, col), s2)))
+    # beta=1/2, u=1, RHS coefficient in (18) is 7/4.
+    lhs = rat_add(base, centered)
+    require(rat_psd2(lhs))
+    require(rat_psd2(rat_sub(rat_scale(7 * total * h ** 4 // 4, col), lhs)))
+    return s1, s2
+
+
+def vecsum(items):
+    return tuple(map(sum, zip(*items)))
+
+
+def vplus(x, y):
+    return tuple(a + b for a, b in zip(x, y))
+
+
+def columns_ip(x, y):
+    return sum(rat_dot(a, b) for a, b in zip(x, y))
+
+
+def row_variance(row, t2, z, total, second):
+    """Evaluate <z, E[G^2] z> from the enumerated, unconjugated moments."""
+    # F_ij multiplies row[j] T^2 row[i]^*. Move its adjoint onto z.
+    def edge(i, j):
+        return rat_action(row[j], rat_action(t2, rat_action(rat_transpose(row[i]), z)))
+
+    return sum(Q(weight, total) * rat_dot(edge(j, i), edge(a, b))
+               for ((i, j), (a, b)), weight in second.items())
+
+
+def check_alignment(total, second):
+    # One input component on each side, padded with zero physical rows.
+    # v is unnormalized. All the identities here are homogeneous.
+    c = (3, 4)
+    xi = zeta = (3, 0, 0, 4)
+    shape = list(product(range(2), repeat=2))
+    X, Y = [], []
+    for i, j in shape:
+        unit = tuple(tuple(int((a, b) == (i, j)) for b in range(2)) for a in range(2))
+        X.append(rat_tensor(rat_scale(Q(c[j], 5), unit), RECOVERY_I2))
+        Y.append(rat_tensor(RECOVERY_I2, rat_scale(Q(c[i], 5), rat_transpose(unit))))
+    zero = rat_tensor(RECOVERY_ZERO2, RECOVERY_ZERO2)
+    X.extend([zero] * 4)
+    Y.extend([zero] * 4)
+    for row in (X, Y):
+        value = zero
+        for a in row:
+            value = rat_add(value, rat_product(a, rat_transpose(a)))
+        require(value == rat_tensor(RECOVERY_I2, RECOVERY_I2))
+    p = [rat_action(x, xi) for x in X]
+    q = [rat_action(y, zeta) for y in Y]
+    v = list(map(vplus, p, q))
+    require(p != q and columns_ip(q, p) == rat_dot(xi, xi) == rat_dot(zeta, zeta))
+    require(columns_ip(v, v) == columns_ip(p, p) + columns_ip(q, q) + 2 * rat_dot(xi, xi))
+    require(vecsum(rat_action(rat_transpose(x), qi) for x, qi in zip(X, q)) == xi)
+    for x, y in zip(X, Y):
+        require(rat_action(rat_transpose(x), zeta) == rat_action(rat_transpose(y), xi))
+    for i, j in shape:
+        unit = tuple(tuple(int((a, b) == (i, j)) for b in range(2)) for a in range(2))
+        tb = rat_tensor(unit, RECOVERY_I2)
+        tc = rat_tensor(RECOVERY_I2, unit)
+        require(columns_ip(q, [rat_action(tb, w) for w in p]) == rat_dot(zeta, rat_action(tb, zeta)))
+        require(columns_ip(p, [rat_action(tc, w) for w in q]) == rat_dot(xi, rat_action(tc, xi)))
+
+    # Mean-square calculation immediately before (23). Set u=2 and
+    # form T_X^2 exactly rather than taking numerical square roots.
+    for row, z, w, tensor_on_left in ((X, zeta, p, True), (Y, xi, q, False)):
+        v2 = ((Q(18, 25), 0), (0, Q(32, 25)))
+        t2 = ((Q(25, 34), 0), (0, Q(25, 41)))
+        embed = ((lambda a: rat_tensor(a, RECOVERY_I2)) if tensor_on_left
+                 else (lambda a: rat_tensor(RECOVERY_I2, a)))
+        col = zero
+        for op in row:
+            col = rat_add(col, rat_product(rat_transpose(op), op))
+        require(col == embed(v2))
+        require(rat_product(rat_add(rat_tensor(RECOVERY_I2, RECOVERY_I2),
+                                    rat_scale(Q(1, 2), col)), embed(t2))
+                == rat_tensor(RECOVERY_I2, RECOVERY_I2))
+        loss = row_variance(row, embed(t2), z, total, second)
+        require(0 < loss <= columns_ip(w, w) / 2)
+    return len(row)
+
+
+def check_unequal_inputs(total, second):
+    """Distinguish the two original columns in (23) and (24), with u=1."""
+    # The nonzero entries of [[12,0,5],[16,0,0],[0,4,0]] index four
+    # distinct prefixes. Its row and column norms give the Schmidt coefficients
+    # of zeta and xi. The common normalization by 21 gives unit vectors.
+    r, c = (13, 16, 4), (20, 4, 5)
+    I = tuple(map(tuple, eye(3)))
+    identity = rat_tensor(I, I)
+    zero = rat_scale(0, identity)
+    xi = tuple(Q(c[i], 21) * I[i][j] for i, j in product(range(3), repeat=2))
+    zeta = tuple(Q(r[i], 21) * I[i][j] for i, j in product(range(3), repeat=2))
+    require(xi != zeta and rat_dot(xi, xi) == rat_dot(zeta, zeta) == 1)
+    X, Y = [], []
+    for i, j, h in ((0, 0, 12), (0, 2, 5), (1, 0, 16), (2, 1, 4)):
+        unit = tuple(tuple(a*b for b in I[j]) for a in I[i])
+        x = rat_scale(Q(h, r[i]), rat_tensor(unit, I))
+        y = rat_scale(Q(h, c[j]), rat_tensor(I, rat_transpose(unit)))
+        require(rat_action(rat_transpose(x), zeta) == rat_action(rat_transpose(y), xi))
+        X.append(x)
+        Y.append(y)
+    X.extend([zero] * 4)
+    Y.extend([zero] * 4)
+
+    # Independent scalar calculation: only prefixes 0,2 share a column
+    # for X, and only 0,1 share a row for Y. For either pair the two
+    # coefficients are d and 1, so T^2 contributes 1/(2+d^2).
+    dx, dy = Q(12, 13), Q(3, 5)
+    want_x = Q(13**2 + 16**2, 2 * 21**2) * (dx / (2 + dx**2))**2
+    want_y = Q(20**2 + 5**2, 2 * 21**2) * (dy / (2 + dy**2))**2
+    for label, row, opposite, own, expected in (
+            ("X", X, zeta, xi, want_x), ("Y", Y, xi, zeta, want_y)):
+        horizontal = col = zero
+        for a in row:
+            horizontal = rat_add(horizontal, rat_product(a, rat_transpose(a)))
+            col = rat_add(col, rat_product(rat_transpose(a), a))
+        require(horizontal == identity)
+        t2 = tuple(tuple(Q(entry, 1 + col[i][i]) for entry in line)
+                   for i, line in enumerate(identity))
+        require(rat_product(rat_add(identity, col), t2) == identity)
+        actual = row_variance(row, t2, opposite, total, second)
+        swapped = row_variance(row, t2, own, total, second)
+        require(actual == expected and swapped != expected, label, actual, swapped, expected)
+        require(0 < actual <= rat_dot(own, rat_action(col, own)) / 2)
+        print(f"Opposite input {label}: variance {actual}, exchanged input {swapped}")
+
+
+def check_square_identity():
+    """Extract all ordered coefficients of (25).
+
+    Vectors x,y,e,f are formal generators. Operator labels are B,C,BC.
+    The two orientations of each mixed term are checked separately.
+    """
+    x, y, e, f = (tuple(int(i == j) for i in range(4)) for j in range(4))
+    g = tuple(a - b for a, b in zip(x, e))
+    ell = tuple(a - b for a, b in zip(y, f))
+    B, C, BC = (1, 0, 0), (0, 1, 0), (0, 0, 1)
+    Dp, Dq = (0, 1, -1), (1, 0, -1)
+    coeff = Counter()
+
+    def bilinear(sign, l, op, r):
+        for i, j, k in product(range(4), range(4), range(3)):
+            coeff[i, j, k] += sign * l[i] * r[j] * op[k]
+
+    def square(sign, w, op):
+        bilinear(sign, w, op, w)
+
+    square(-1, vplus(x, y), BC)
+    square(1, x, C)
+    square(1, y, B)
+    for l, op, r in ((ell, BC, g), (y, B, e), (f, C, x)):
+        bilinear(1, l, op, r)
+        bilinear(1, r, op, l)
+    square(1, e, B)
+    square(1, f, C)
+    square(-1, vplus(x, f), Dp)
+    square(-1, vplus(y, e), Dq)
+    square(-1, vplus(e, f), BC)
+    require(len(coeff) == 48 and all(v == 0 for v in coeff.values()), coeff)
+    return len(coeff)
+
+
+def check_recovery_constants():
+    cases = 0
+    for m, lam in product(list(range(1, 49)) + [128, 257], range(1, 65)):
+        s = m + 2 * lam + 4
+        require(sum(key_part_lengths(m, s)) == 9 * m + 7 * s - 6 == 16 * m + 14 * lam + 22)
+        require(m + s == 2 * m + 2 * lam + 4)
+        n = m + s
+        require(3*n + 2*max(m, s) - s == 2*n + m + 2*s == 7*m + 8*lam + 16)
+        a = Q(1, 1 << m)
+        beta = Q(1, 1 << s)
+        delta = Q(1, 1 << (m + lam + 2))
+        u = 1 << (lam + 2)
+        require(a / u == beta * u == delta)
+        require(delta * delta == a * beta)
+        require(a + 4 * delta == a * (1 + Q(1, 1 << lam)))
+        require(16 * beta / 2 == Q(1, 1 << (2 * lam + m + 1)))
+        require(beta * u + beta * beta * (4 * u * u + u)
+              == delta * (1 + 4 * delta + beta))
+        require(sum(key_part_lengths(m, s + 2)) - sum(key_part_lengths(m, s)) == 14)
+        require(a * Q(1, 1 << (s + 2)) == (delta / 2) ** 2)
+        cases += 1
+    for k in range(1025):
+        z = Q(k, 1024)
+        require(16 * z * (1 - z) <= (z + 4 * (1 - z)) ** 2)
+        require(Q(5, 2) * z + z + 4 * (1 - z) == 4 - z / 2 <= 4)
+    return cases
+
+
+def check_marginal_example():
+    for m in range(2, 33):
+        a = Q(1, 1 << m)
+        A = ((1 - a, 0), (0, a))
+        D = ((a, 0), (0, 1 - a))
+        W = rat_scale(a * (1 - a), ((1, 1), (1, 1)))
+        require(rat_add(A, D) == RECOVERY_I2)
+        require(rat_product(rat_sub(A, rat_scale(a, RECOVERY_I2)),
+                            rat_sub(D, rat_scale(a, RECOVERY_I2))) == RECOVERY_ZERO2)
+        require(rat_psd2(W) and rat_psd2(rat_sub(A, W)) and rat_psd2(rat_sub(D, W)))
+        require(rat_action(W, (1, 1)) == (2 * a * (1 - a),) * 2)
+        require(2 * a * (1 - a) > a)
+    return 31
+
+
+def check_joint_recovery():
+    single, pairs, fibers = check_hash()
+    print(f"Hash ranks: {single} singles, {pairs} pairs, {fibers} extension fibers")
+    polar, triples = check_phases()
+    print(f"Phase identities: {polar} polarizations, {triples} multisets")
+    print(f"Exact encoder/decoder instances: {check_recovery_circuits()}")
+    total, second, third, count = ordered_entry_moments()
+    print(f"Ordered words: {count} over {total} keys, "
+          f"{len(second)} nonzero second and {len(third)} nonzero third moments")
+    s1, s2 = check_ordered_moments(total, second, third)
+    print(f"Noncommuting triangle sums (common denominator 8^6): {s1}, {s2}")
+    print(f"Aligned row coordinates: {check_alignment(total, second)}")
+    check_unequal_inputs(total, second)
+    print(f"Zero ordered coefficients of the joint identity: {check_square_identity()}")
+    print(f"Parameter choices: {check_recovery_constants()}")
+    print(f"Marginal matrix examples: {check_marginal_example()}")
+    print("Joint recovery: PASS (exact finite checks).")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -4966,6 +5592,8 @@ def main():
     )
     if parser.parse_args().require_numpy and np is None:
         parser.error("NumPy is required for the requested matrix tests.")
+    print("Multiplicative recovery and binary distinguishing with the same key law")
+    check_joint_recovery()
     print("Successive Pauli measurements and the coupled terminal blocks")
     check_successive_measurements()
     check_parameters()
@@ -4985,6 +5613,7 @@ def main():
         phase_game(data, n // 2)
     print("Resource bounds")
     check_scalar()
+    check_list_exponent()
     check_small_cases()
     check_resource_identities()
     print("Auxiliary regressions (separate families and test vectors)")

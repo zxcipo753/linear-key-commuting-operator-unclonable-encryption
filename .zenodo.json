@@ -1,9 +1,9 @@
 {
-  "title": "Linear-Key Information-Theoretic Unclonable Encryption for Commuting Operators",
+  "title": "Linear-Key Unclonable Encryption with Multiplicative Recovery Bounds for Commuting Receivers",
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-31",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -14,13 +14,15 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "<p>Two receivers split a single n-qubit ciphertext before learning the entire fresh classical key. Both must identify a fair choice between two prescribed m-bit messages. The six main theorems hold for every finite number of receivers t ≥ 2 on an arbitrary Hilbert space, provided that effects of different receivers commute even for different keys. Each construction recovers perfectly and has mean ciphertext I/2<sup>n</sup> for each message.</p><p>The manuscript first appeared on 2026-12-31 as <a href=\"https://doi.org/10.5281/zenodo.25827141\">v1.0.0</a> in this <a href=\"https://doi.org/10.5281/zenodo.25827140\">Zenodo series</a>. The shared trace form and elliptic quadric appeared in <a href=\"https://doi.org/10.5281/zenodo.25835545\">v2.0.0</a>. The successive Pauli measurements and the key-support converse appeared in <a href=\"https://doi.org/10.5281/zenodo.25839359\">v2.1.0</a>. The single-frame Clifford constructions and maximally mixed padding appeared in <a href=\"https://doi.org/10.5281/zenodo.25849634\">v2.2.0</a>.</p><p>For m = ⌊αn⌋ and any fixed 0 &lt; α &lt; c ≤ 1, the padded construction uses at most ⌊cn⌋ fair key bits for all sufficiently large n, with joint advantage at most 1000 · 2<sup>−⌊δn⌋/2</sup> for some fixed δ &gt; 0. A fixed positive exponent requires a linear surplus over m, so α is the infimum key rate for exponential decay.</p><p>The cubic frame uses exactly n key bits including the mask and gives advantage at most 3 · 2<sup>−(⌈n/2⌉−3m)/4</sup>, exponentially small at every fixed rate below 1/6. A global second-moment estimate extends this range to rates below 1/4 with a larger prefactor. At n = 10m a frame without an appended register uses 9n/10 key bits and gives advantage at most 3 · 2<sup>−m/4</sup>. Packed frames give 2 · 2<sup>−(ℓ−n−2m)/3</sup> for n + 2m &lt; ℓ ≤ 2n, covering every fixed rate below 1/2 at ℓ = 2n. Both families use O(n<sup>2</sup>) Clifford gates and deterministic polynomial-time classical processing.</p><p>Perfect recovery forces advantage at least (√2/12) · 2<sup>−(n−m)/2</sup>. Attaining this scale up to a constant requires at least n − O(1) key bits as n − m grows. Successive measurements attain this scale with (1 + o(1))n key bits for growing sublinear redundancy. At fixed rates through one half the elliptic quadric gives 3n/2 + O(1) key bits at the same scale. Whether at most n key bits suffice at this scale for two commuting receivers at every fixed positive rate below one remains open.</p><p>Version 2.2.1 adds an accompanying Lean 4 archive under the namespace Unclonable with standalone proofs of ten numbered lemmas and propositions (Lemmas 7, 8, 10–12, 15, 16, 25 and Propositions 17–18) and selected components of seven further numbered statements including the finite security bound of Theorem 6 (without uniform Clifford synthesis or gate counts); the remaining ten numbered results, the unnumbered comparison principle, and the general noncommutative L<sub>2</sub> decomposition remain outside the archive, as documented in SCOPE.md.</p><p>The manuscript is licensed under CC BY 4.0. The verification program is distributed under the MIT license.</p>",
+  "description": "First released on 2026-12-31 (v1 DOI: 10.5281/zenodo.25827141; v2.2.1 DOI: 10.5281/zenodo.25855504). On 2027-01-01, v2.3.0 added Theorem 1. Its joint test for a general hidden label gives a multiplicative bound on whole-message recovery and a distinguishing bound for any prescribed pair of messages, both for the same stateless Clifford scheme and key distribution. The six binary results of v2.2.1 are now Theorems 2–7.<p>The receivers split a single ciphertext before learning the entire fresh secret key. For a uniform m-bit message, the probability that all receivers recover it (UE-STR) is at most 2<sup>−m</sup>(1 + 2<sup>−λ</sup>). A constant answer gives probability 2<sup>−m</sup>. For a fair bit selecting one of two messages fixed before key generation, the probability that all identify the bit (UE-IND) is at most 1/2 + 2<sup>−λ−(m+1)/2</sup>.</p><p>For integers m, λ ≥ 1 the polynomial encoder of Theorem 1 uses exactly 16m + 14λ + 22 independent fair key bits including the mask, m + 2λ + 4 private fair bits and n = 2m + 2λ + 4 qubits. Decryption is perfect, each message has mean ciphertext I/2<sup>n</sup>, and the uniform circuits use O(n<sup>2</sup>) Boolean operations and Clifford gates.</p><p>The bounds hold for any finite number t ≥ 2 of receivers in the commuting-operator model, including type III von Neumann algebras. They require neither computational assumptions nor a Connes embedding assumption. For suffix length s and correct-label effects of mean at most aI at each key, the joint test bound is a + 4√(a · 2<sup>−s</sup>). Pairwise independent hashing on nonzero inputs and a third phase moment control two ordered triangle sums. A variational decomposition over mutual commutants and a completion of squares give coefficient one on a.</p><p>Section 17 transfers both probability bounds to a finite-field construction using 7m + 8λ + 16 fair key bits at the same lengths. Its Clifford diagonal has quadratic size and its classical preparation takes polynomial time.</p><p>For distinguishing alone, perfect decryption forces advantage at least (√2/12) · 2<sup>−(n−m)/2</sup>. At this scale at least n − O(1) key bits are necessary as n − m grows. Successive Pauli measurements attain the scale with (1 + o(1))n bits for growing sublinear redundancy. At fixed message rate α, the infimum key rate for some exponential decay is α.</p><p>The Lean 4 archive accompanying v2.2.1 covers selected earlier results under their original numbering. Theorem 1 of v2.3.0 and its joint test bound are proved analytically and are outside that archive.</p><p>The manuscript is licensed under CC BY 4.0. The verification program is distributed under the MIT license.</p>",
   "keywords": [
     "unclonable encryption",
     "commuting operators",
     "information-theoretic security",
     "quantum cryptography",
-    "classical key length"
+    "classical key length",
+    "joint message recovery",
+    "Clifford circuits"
   ],
   "access_right": "open",
   "license": "cc-by-4.0",
@@ -31,7 +33,7 @@
       "scheme": "doi"
     },
     {
-      "identifier": "10.5281/zenodo.25849634",
+      "identifier": "10.5281/zenodo.25855504",
       "relation": "isNewVersionOf",
       "scheme": "doi"
     },
