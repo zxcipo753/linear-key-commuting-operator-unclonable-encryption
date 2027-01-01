@@ -3,7 +3,7 @@
   "upload_type": "publication",
   "publication_type": "preprint",
   "publication_date": "2026-12-31",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "creators": [
     {
       "name": "Peng, Qian",
@@ -14,7 +14,7 @@
       "orcid": "0009-0008-3096-1669"
     }
   ],
-  "description": "First released on 2026-12-31 (v1 DOI: 10.5281/zenodo.25827141; v2.2.1 DOI: 10.5281/zenodo.25855504). On 2027-01-01, v2.3.0 added Theorem 1. Its joint test for a general hidden label gives a multiplicative bound on whole-message recovery and a distinguishing bound for any prescribed pair of messages, both for the same stateless Clifford scheme and key distribution. The six binary results of v2.2.1 are now Theorems 2–7.<p>The receivers split a single ciphertext before learning the entire fresh secret key. For a uniform m-bit message, the probability that all receivers recover it (UE-STR) is at most 2<sup>−m</sup>(1 + 2<sup>−λ</sup>). A constant answer gives probability 2<sup>−m</sup>. For a fair bit selecting one of two messages fixed before key generation, the probability that all identify the bit (UE-IND) is at most 1/2 + 2<sup>−λ−(m+1)/2</sup>.</p><p>For integers m, λ ≥ 1 the polynomial encoder of Theorem 1 uses exactly 16m + 14λ + 22 independent fair key bits including the mask, m + 2λ + 4 private fair bits and n = 2m + 2λ + 4 qubits. Decryption is perfect, each message has mean ciphertext I/2<sup>n</sup>, and the uniform circuits use O(n<sup>2</sup>) Boolean operations and Clifford gates.</p><p>The bounds hold for any finite number t ≥ 2 of receivers in the commuting-operator model, including type III von Neumann algebras. They require neither computational assumptions nor a Connes embedding assumption. For suffix length s and correct-label effects of mean at most aI at each key, the joint test bound is a + 4√(a · 2<sup>−s</sup>). Pairwise independent hashing on nonzero inputs and a third phase moment control two ordered triangle sums. A variational decomposition over mutual commutants and a completion of squares give coefficient one on a.</p><p>Section 17 transfers both probability bounds to a finite-field construction using 7m + 8λ + 16 fair key bits at the same lengths. Its Clifford diagonal has quadratic size and its classical preparation takes polynomial time.</p><p>For distinguishing alone, perfect decryption forces advantage at least (√2/12) · 2<sup>−(n−m)/2</sup>. At this scale at least n − O(1) key bits are necessary as n − m grows. Successive Pauli measurements attain the scale with (1 + o(1))n bits for growing sublinear redundancy. At fixed message rate α, the infimum key rate for some exponential decay is α.</p><p>The Lean 4 archive accompanying v2.2.1 covers selected earlier results under their original numbering. Theorem 1 of v2.3.0 and its joint test bound are proved analytically and are outside that archive.</p><p>The manuscript is licensed under CC BY 4.0. The verification program is distributed under the MIT license.</p>",
+  "description": "First released on 2026-12-31 (v1 DOI: 10.5281/zenodo.25827141; original v1 title: \"Linear-Key Unclonable Encryption in the Commuting-Operator Model\"). The 2027-01-01 v2.3.0 expansion (DOI: 10.5281/zenodo.25857085) added Theorem 1, whose joint test for a general hidden label yields a multiplicative bound on whole-message recovery and a distinguishing bound for any prescribed pair of messages for the same stateless Clifford scheme and key distribution, with the six binary results of v2.2.1 (DOI: 10.5281/zenodo.25855504) numbered Theorems 2–7. Version 2.4.0 strengthens the intermediate results with a general fixed-message transfer criterion, an explicit improved constant 2*sqrt(2) for s >= 6, and an independent-coefficient form of Lemma 21, while refining the exposition, citations, and verification program. The receivers split a single ciphertext before learning the entire fresh secret key. For a uniform m-bit message, the probability that all receivers recover it (UE-STR) is at most 2^(-m)(1 + 2^(-lambda)). For a fair bit selecting one of two messages fixed before key generation, the probability that all identify the bit (UE-IND) is at most 1/2 + 2^(-lambda-(m+1)/2). For integers m, lambda >= 1 the polynomial encoder of Theorem 1 uses 16m + 14*lambda + 22 independent fair key bits including the mask, m + 2*lambda + 4 private fair bits, and n = 2m + 2*lambda + 4 qubits, with perfect decryption, mean ciphertext I/2^n, and O(n^2) Boolean and Clifford gates. The bounds hold for any finite number t >= 2 of receivers in the commuting-operator model, including type III von Neumann algebras, with neither computational assumptions nor a Connes embedding assumption. Section 17 transfers both bounds to a finite-field construction using 7m + 8*lambda + 16 fair key bits. The release includes the manuscript (CC BY 4.0) and the standalone finite verification program verify.py (MIT).",
   "keywords": [
     "unclonable encryption",
     "commuting operators",
@@ -28,12 +28,7 @@
   "license": "cc-by-4.0",
   "related_identifiers": [
     {
-      "identifier": "10.5281/zenodo.25827140",
-      "relation": "isVersionOf",
-      "scheme": "doi"
-    },
-    {
-      "identifier": "10.5281/zenodo.25855504",
+      "identifier": "10.5281/zenodo.25857085",
       "relation": "isNewVersionOf",
       "scheme": "doi"
     },
@@ -42,6 +37,13 @@
       "relation": "isSupplementedBy",
       "scheme": "url",
       "resource_type": "software"
+    }
+  ],
+  "contributors": [
+    {
+      "name": "Peng, Qian",
+      "type": "ContactPerson",
+      "orcid": "0009-0009-2486-2485"
     }
   ]
 }

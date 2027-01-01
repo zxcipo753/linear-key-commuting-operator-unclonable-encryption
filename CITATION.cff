@@ -1,9 +1,9 @@
 cff-version: "1.2.0"
 message: >-
   Please cite Qian Peng and Peiwei Wu for the manuscript and companion software.
-  Qian Peng is the corresponding author. The manuscript is dated December 31, 2026,
-  the date the series first appeared. Version 2.3.0, released on 2027-01-01,
-  introduces Theorem 1 on simultaneous recovery and distinguishing.
+  Qian Peng is the corresponding author. The manuscript was first released on
+  2026-12-31 and expanded on 2027-01-01. Version 2.3.0 introduces Theorem 1
+  on simultaneous recovery and distinguishing.
   The DOI identifies the Zenodo series.
 type: software
 title: "Linear-Key Unclonable Encryption with Multiplicative Recovery Bounds for Commuting Receivers"
@@ -16,9 +16,9 @@ authors:
   - family-names: "Wu"
     given-names: "Peiwei"
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "2.3.0"
+version: "2.4.0"
 doi: "10.5281/zenodo.25827140"
-date-released: "2027-01-01"
+date-released: "2026-12-31"
 repository-code: "https://github.com/zxcipo753/linear-key-commuting-operator-unclonable-encryption"
 license: "MIT"
 keywords:

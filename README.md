@@ -2,11 +2,11 @@
 
 [Qian Peng](https://orcid.org/0009-0009-2486-2485) and [Peiwei Wu](https://orcid.org/0009-0008-3096-1669) · [Correspondence with Qian Peng](mailto:qianpeng@student.unimelb.edu.au)
 
-**v2.3.0 release** · 2027-01-01 · [Zenodo series DOI](https://doi.org/10.5281/zenodo.25827140)
+**v2.4.0 · First released 2026-12-31 · Expanded 2027-01-01** · [Zenodo series DOI](https://doi.org/10.5281/zenodo.25827140)
 
-[Paper](main.pdf) · [LaTeX source](main.tex) · [Verification](verify.py) · [Citation](CITATION.cff) · [Deposit metadata](.zenodo.json) · [Checksums](SHA256SUMS.txt)
+[LaTeX source](main.tex) · [Verification](verify.py) · [Citation](CITATION.cff) · [Deposit metadata](.zenodo.json) · [Checksums](SHA256SUMS.txt)
 
-The manuscript retains the date **December 31, 2026**, when the series [first appeared](https://doi.org/10.5281/zenodo.25827141). The [preceding release, v2.2.1](https://doi.org/10.5281/zenodo.25855504), already contained the six binary results now numbered Theorems 2–7. **Theorem 1** and the general hidden-label bound first appear in v2.3.0. The series DOI covers all releases. The checksums identify the files in this distribution.
+The first date on the manuscript marks the [original release](https://doi.org/10.5281/zenodo.25827141). The [earlier binary release, v2.2.1](https://doi.org/10.5281/zenodo.25855504), already contained the six binary results now numbered Theorems 2–7. The [archived v2.3.0 expansion](https://doi.org/10.5281/zenodo.25857085) introduced **Theorem 1** and the general hidden-label bound. The series DOI covers all releases. The checksums supplied here identify this revised source copy.
 
 ## One encoder for two security experiments
 
@@ -21,7 +21,7 @@ Answering with a fixed string gives recovery probability $2^{-m}$. The theorem b
 
 For integers $m,\lambda\ge1$ the polynomial encoder in Theorem 1 uses $16m+14\lambda+22$ independent fair key bits including the mask. Encryption also samples $m+2\lambda+4$ private bits, which are never released. It transmits $n=2m+2\lambda+4$ qubits. The uniform encoder and decoder use $O(n^2)$ Boolean operations and Clifford gates. Decryption is perfect and each message has mean ciphertext $I/2^n$.
 
-**Shorter key with field preparation.** Section 17 applies the same joint bound to the two-coefficient field hash in Appendix D.2. Removing the linear phase saves $s$ bits and gives $2n+m+2\max\{m,s\}$ fair key bits, or $7m+8\lambda+16$ at the lengths of Theorem 1. This variant has a quadratic-size Clifford diagonal and polynomial-time classical preparation. The quadratic Boolean operation count above applies to the polynomial encoder.
+**Shorter key with field preparation.** Appendix D.1 applies the fixed-message bound of Section 2.3 to three field laws. Appendix D.2 gives both guarantees after compression, as summarized in Section 17. Removing the linear phase saves $s$ bits and gives $2n+m+2\max\{m,s\}$ fair key bits, or $7m+8\lambda+16$ at the lengths of Theorem 1. This variant has a quadratic-size Clifford diagonal and polynomial-time classical preparation. The quadratic Boolean operation count above applies to the polynomial encoder.
 
 ### How the multiplicative bound arises
 
@@ -33,9 +33,11 @@ $$
 
 For a uniform label with $D$ answers take $a=1/D$. The choices $D=2^m$ and $D=2$ with $s=m+2\lambda+4$ give the two rows of the table. For the polynomial encoder, increasing $s$ by two halves the certified excess and costs 14 key bits, two private bits and two qubits.
 
+The final scalar estimate in Section 2.7 also gives $p_{\rm joint}-a\le 2\sqrt{2}\sqrt{a\,2^{-s}}$ for $s\ge6$. Theorem 1 uses the bound in (2), which applies to every $s\ge1$.
+
 * **Sections 2.2–2.3** derive the Clifford encoder, pairwise independence of the hash on nonzero inputs and the directed three-cycle moments. The polynomial cube in the sign is quadratic in the bits.
 * **Sections 2.4–2.6** split an arbitrary vector over mutual commutants and estimate both orders of the third moment in (18)–(19). The same row is tested on two different inputs.
-* **Sections 2.7–2.8** complete the squares in (25), account for the common term in (27) and obtain coefficient one on $a$. The argument applies to the entire enlarged register.
+* **Section 2.7** completes the squares in (25), accounts for the common term in (27) and obtains coefficient one on $a$. Section 2.8 couples the suffixes and treats the entire enlarged register.
 
 ## Shorter keys for distinguishing alone
 
@@ -70,7 +72,7 @@ Set $s=n-m$, $N=2^n$, $M=2^m$ and $r=2^s$. All the efficient constructions recov
 
 For $\ell=n$, take $h=\lfloor n/2\rfloor$ and $b=\lceil n/2\rceil-m$. At odd lengths the last qubit is independently maximally mixed. The direct estimate decays exponentially at every fixed rate below $1/6$. The packed construction at $\ell=2n$ covers every fixed rate below $1/2$.
 
-A pair of messages shares $m-1$ independent syndrome checks. Section 13.2 shows how isolating their contribution can leave a residual of exactly $1/4$ even when joint success is $1/2$. The proof keeps the common weight inside the score. It uses dual row norms, a one-sided Tomita variance estimate and a positive operator in the commutant to control the cost of row repair. Disjoint packed labels allow an elementary proof without modular conjugation.
+A pair of messages shares $m-1$ independent syndrome checks. Section 13.2 shows how isolating their contribution can leave a residual of exactly $1/4$ even when joint success is $1/2$. The proof keeps the common weight inside the score. For cubic frames, the two coefficients in Appendix A give the linear estimates and the cost of repair on a projected vector. Appendix A.5 proves the Tomita pairing and block variance independently. Disjoint packed labels allow an elementary proof by scalar covariance and an absolute-value majorant.
 
 Section 15.3 applies the global comparison principle to the same frames. The cubic estimate $374\sqrt{3/2}\cdot 2^{-(b-m)/2}$ uses the active dimension $2^{2h}$ and gives exponential decay at $\ell=n$ for every fixed rate below $1/4$. At $n=10m$ with $\ell=9m$ its exponent is $m$. For the packed frame the direct coefficient is $\gamma_{\rm p}=N/D_1$ for $D_1=2^{\ell-m}$ seeds. The comparison uses $\sqrt{\gamma_{\rm p}}$, giving $374\cdot 2^{-(\ell-n-m)/2}$ whenever $s\ge m$ and $0\le\ell-n-m\le s$. Take the smaller applicable bound at a given length.
 
@@ -102,7 +104,7 @@ Theorem 5 takes $d=\lceil n/s\rceil$, $a=\lceil n/d\rceil$, $j=da-n$ and $b=s-a$
 
 ## Reproduction
 
-Run the commands in the directory containing [main.tex](main.tex) and [verify.py](verify.py). The full distribution also contains [main.pdf](main.pdf), [README.md](README.md), [CITATION.cff](CITATION.cff), [.zenodo.json](.zenodo.json), [LICENSE](LICENSE) and [SHA256SUMS.txt](SHA256SUMS.txt). Check the seven entries in the manifest **before rebuilding** because PDF metadata can change.
+Run the commands in the directory containing [main.tex](main.tex) and [verify.py](verify.py). The distribution includes [README.md](README.md), [CITATION.cff](CITATION.cff), [LICENSE](LICENSE), `main.pdf`, and [SHA256SUMS.txt](SHA256SUMS.txt). Check the six-entry manifest (`CITATION.cff`, `LICENSE`, `README.md`, `main.pdf`, `main.tex`, `verify.py`) **before rebuilding** because PDF metadata can change.
 
 ~~~sh
 shasum -a 256 -c SHA256SUMS.txt
@@ -114,15 +116,21 @@ The verifier needs Python 3.8 or later with assertions enabled. The standard lib
 
 ### What the verifier checks
 
-Theorem 1 has an analytic proof. The Lean 4 archive distributed with [v2.2.1](https://doi.org/10.5281/zenodo.25855504) covers selected earlier results under their original numbering. It does not establish Theorem 1 of v2.3.0 or its joint test bound. No Lean archive accompanies this release.
+Theorem 1 and the general operator bounds are proved mathematically in the manuscript. This release contains the manuscript and the finite verification program `verify.py`.
 
 * **Joint recovery.** The exact suite checks 720 single and 15,282 paired hash ranks, 64 extension fibers, 34,952 polarizations, 52,704 triple multisets and 1,056 encoder/decoder instances. At $m=2,s=1$ and one fixed message, it evaluates all 178,808 ordered off-diagonal words of lengths one through three. It sums over $2^{19}$ keys by enumerating the hash strings and factoring the independent binary mask and phase sums. There are 48 nonzero second moments and 384 nonzero third moments.
+* **Field transfer.** At the same lengths and message, the program sums over the 4,096 compressed field keys of Appendix D.1. It checks 32,508 multisets of one to three off-diagonal entries, including repetitions, against the corresponding polynomial-encoder moments. Only the scalar entries are permuted.
 * **Operator identities.** The resulting coefficients test both triangle orders on a noncommuting rational example. For aligned rows with unequal input columns, the program compares the variances in the proofs of (23)–(24) with separate exact rational formulas and checks that exchanging the inputs changes each value. Further checks cover all 48 ordered coefficients of (25), 3,200 parameter choices and 31 examples for the relaxed marginal inequalities.
 * **Public lists.** For Lemma 27, rational Taylor sums bound the logarithms in the prefactor. The program tests the strict comparison with $5N+LM/2$ in 129,798 cases covering $2\le n\le256$, $1\le m<n$ and distinct values of $L$ among $1,r,2r$ and, for $s\ge3$, $r/8$.
 * **Exact checks.** The program tests the key recurrence, grid overlaps, polynomial masks, Pauli histories, row identities, two-path triangles, reduced circuit scores, Hankel strings through $s=9$, 30 quadric triples, 23 projected families and phase compression. It compares the actual row space over all 1,011 shared-cell assignments in the grid examples with an independently computed coefficient span.
 * **Fixed observables.** For $n=2,3,4,5$ and $s=\lfloor n/2\rfloor$, four phase examples use the two-coefficient hash with the full $n$-bit linear phase seed $a_{\rm ph}$ before compression. Four separate auxiliary field examples use observables paired under mask translation. All eight exact winning-operator norm intervals have upper endpoints below $1/2$ and are printed as half-open intervals in millionths. They concern only the chosen observables. A separate optional NumPy example for the shared trace form at $(n,m)=(2,1)$ has value about $0.525705$.
 * **Frame labels and circuits.** The 442 cubic and 3,552 packed seed trials count multiplicity. Deduplication by $n,m$ and ordered binary label table gives 397 cubic and 3,424 packed tables. The label tests include 697,845 nonconstant character sums. Other checks cover 212 signed projector cases, 324 common words, 1,452 scalar score cases and 24 circuits of 16 to 128 qubits with sampled amplitude ratios.
+* **Coupled bounds.** Exact arithmetic checks the two suffix regimes, prefix and terminal constants, tail costs and header choices through eight positions. Five cubic parameter sets give 90 ordered positive-input tests for the two coefficients in Appendix A, including an empty even list. With the companion source present, a separate check compares printed formula fragments against the expected bounds.
 * **Section 15.3.** The 30 signed comparisons cover 24 cubic and six packed array/difference cases. Two cubic choices use $b=h$. The two with $\ell=n$ use $(n,m,h,b)=(9,2,4,3)$ and $(10,2,5,3)$, on eight and ten active qubits. Their largest nonidentity eigenvalues are $23/32$ and $47/64$ for $A$, and $3/8$ for both $F$ lists. Separate arithmetic loops check 86,870 direct exact-key choices, 130,560 global exponent cases, 338,120 packed budgets and 4,096 shorter-key examples.
 * **Receiver examples.** The standard-library floating-point tests cover 192 cubic and 768 packed key/difference cases using two-by-two matrices. They check row order, dual costs, selected modular pairings and bounds based on measured repair errors. At these four-qubit sizes the uniform aggregate estimates are loose. The packed example has $g=0$, outside Theorem 7's strict range.
 
-The general operator bounds, uniform constructions, asymptotics and existence proofs are analytic. The manuscript is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The verification program is distributed under the [MIT License](LICENSE).
+The general operator bounds, uniform constructions, asymptotics and existence proofs are proved mathematically in the manuscript. The manuscript is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The verification program is distributed under the [MIT License](LICENSE).
+
+## Author contributions and use of AI
+
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, verification scripting, and manuscript drafting.

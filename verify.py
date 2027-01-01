@@ -4274,6 +4274,7 @@ def check_projectors():
                     assert dense_mul(u, f) == dense_scale(msize//2, f)
                 count += 1
     assert nonreal and negative
+    assert (count, residuals) == (212, 324)
     print("Exact signed projector checks:", count, "mask/difference cases")
     print("Exact isolated-residual checks:", residuals, "common-word choices")
 
@@ -4288,6 +4289,7 @@ def check_frame_score():
         assert 2*(10*f*c-excess) == ((u+f)*(5-b)*(5+c)+(u-f)*(5+b)*(5-c))
         assert 2*(excess+50*u) == (u+f)*(5+b)*(5+c)+(u-f)*(5-b)*(5-c)
         count += 1
+    assert count == 1452
     print("Exact joint-score identities:", count, "cases")
 
 
@@ -5268,6 +5270,46 @@ def ordered_entry_moments():
     return total, second, third, count
 
 
+def check_field_transfer(total, second, third):
+    """Compare the full message block in Section 17 with Section 2 at m=2, s=1."""
+    f = PhaseField(3)
+    tables = hash_maps(3, 1)
+    # As in ordered_entry_moments, the message is 2 and the prefix uses
+    # the low two bits. The field tables put the prefix in the high bits.
+    label = [2 * (i % 4) + i // 4 for i in f.R]
+    cube = [f.mul[x][f.mul[x][x]] for x in f.R]
+    phases = []
+    for w, b, c in product(range(4), f.R, f.R):
+        phases.append([(f.q[b][x] + 2 * (f.tr[f.mul[c][cube[x]]]
+                        ^ parity((2 ^ w) & (x >> 1)))) % 4 for x in label])
+    keys = len(tables) * len(phases)
+    require(keys == 1 << 12)
+    active, angles = {}, {}
+    for i, j in product(f.R, repeat=2):
+        if i == j:
+            continue
+        u, v = divmod(label[i] ^ label[j], 2)
+        active[i, j] = sum(1 << k for k, h in enumerate(tables) if h[u] == v)
+        angles[i, j] = tuple(p[j] - p[i] for p in phases)
+
+    # Scalar entries commute. Test each multiset once, including repetitions.
+    # Sum the actual compressed phases without assuming a multiset rule.
+    count = 0
+    for degree, reference in enumerate(({}, second, third), start=1):
+        for word in combinations_with_replacement(active, degree):
+            valid = (1 << len(tables)) - 1
+            for edge in word:
+                valid &= active[edge]
+            real = 0
+            if valid:
+                hist = Counter(sum(values) % 4 for values in zip(*(angles[e] for e in word)))
+                require(hist[1] == hist[3], word)
+                real = popcount(valid) * (hist[0] - hist[2])
+            require(real * total == reference.get(word, 0) * keys, word)
+            count += 1
+    print(f"Field transfer: {count} scalar edge multisets over {keys} compressed keys")
+
+
 # Small real matrices. The scalar entries are integers or fractions.
 RECOVERY_I2 = ((1, 0), (0, 1))
 RECOVERY_ZERO2 = ((0, 0), (0, 0))
@@ -5522,6 +5564,9 @@ def check_square_identity():
 
 
 def check_recovery_constants():
+    # At s >= 6, gamma <= 5/4 + 1/8 + 1/256. At the larger value
+    # sqrt(2), the top eigenvalue of [[gamma, 2], [2, 0]] is 2 sqrt(2).
+    require((Q(5, 4) + Q(1, 8) + Q(1, 256))**2 < 2)
     cases = 0
     for m, lam in product(list(range(1, 49)) + [128, 257], range(1, 65)):
         s = m + 2 * lam + 4
@@ -5571,8 +5616,10 @@ def check_joint_recovery():
     print(f"Phase identities: {polar} polarizations, {triples} multisets")
     print(f"Exact encoder/decoder instances: {check_recovery_circuits()}")
     total, second, third, count = ordered_entry_moments()
+    assert count == 178808
     print(f"Ordered words: {count} over {total} keys, "
           f"{len(second)} nonzero second and {len(third)} nonzero third moments")
+    check_field_transfer(total, second, third)
     s1, s2 = check_ordered_moments(total, second, third)
     print(f"Noncommuting triangle sums (common denominator 8^6): {s1}, {s2}")
     print(f"Aligned row coordinates: {check_alignment(total, second)}")
@@ -5581,6 +5628,267 @@ def check_joint_recovery():
     print(f"Parameter choices: {check_recovery_constants()}")
     print(f"Marginal matrix examples: {check_marginal_example()}")
     print("Joint recovery: PASS (exact finite checks).")
+
+
+def check_coupled_bounds():
+    """Exact scalar margins at the interfaces of the security estimates."""
+    # A binary label in the refined joint estimate. Clear positive denominators.
+    for s in range(1, 257):
+        r = 1 << s
+        if s < 6:
+            assert r + 3 <= 35 < 100
+            assert (1 + Q(3, r))/16 <= Q(5, 2)**2/r
+        else:
+            assert (Q(5, 4) + Q(1, 8) + Q(1, 4*r))**2 < 2
+            assert 8*Q(1, 2*r) == Q(4, r) <= Q(5, 2)**2/r
+        for m in (1, s, s+1):
+            n, d = m+s, max(m, s)
+            assert (6*n-s, 5*n-s, 3*n+2*d-s) == (5*n+m, 4*n+m, 2*n+m+2*d)
+            # One independent mask preimage per private suffix.
+            assert (1 << m)*r == 1 << n
+    # The stopping length and the examples in Sections 3 and 5.
+    assert next_power(32*(128+1+(1 << 36).bit_length())) == 8192
+    for n in (2, 3, 1 << 16, 1 << 36):
+        for s in (1, n-1):
+            v = next_power(32*(s+1+n.bit_length()))
+            ell, steps, last = key_count(n, s)
+            assert last >= (127*v if steps else n) and last > s
+            assert steps or ell == 8*next_power(n)
+    for m, target in ((60, 180), (80, 200), (90, 210)):
+        n, s = 120, 120-m
+        d = (n+s-1)//s
+        a = (n+d-1)//d
+        assert 2*n-a+(d*a-n) == target
+
+    # Use theta <= lambda^2/1000, 0 < lambda <= 1, delta <= a_0.
+    assert 6 + 9 + 8 <= 24 and Q(24, 1000) < Q(1, 2)  # exp(x) <= 1/(1-x)
+    assert 4*8 == 32 and 4*5 <= 5**2
+    assert 2*40 + 2*5*2 == 100 and 2*32 + 2*100 <= 300
+    assert Q(32, 1000) + 4 <= 5 and Q(1, 4) + 5 <= 3**2
+    assert 1 + 4 + 1 == 6 and 4*6 == 24
+    assert 2*(4+1)**2 <= (2*5)**2  # the opposite input after the factor 1/2
+    assert 40*(2+Q(10, 1000)) <= 100
+    assert (25-Q(400, 1000))**2 >= 2*16**2
+    assert (7-Q(100, 1000))**2 >= 2*4**2
+    assert 2*24 + 2*3*5 == 78 and 2*24 == 48
+    assert 2*(25+1+5+24+2*(78+7+48)) == 642
+    assert (642+Q(100, 1000))/4 < 1000
+
+    # Equal coefficients, the ordered tail sum, and the four joint pairings.
+    assert 2**2 == 2*(1+1) and Q(5, 4)*2 <= 3
+    assert 2*(Q(5, 4))*(2+Q(3, 2)) < 10
+    assert (1+Q(81, 256))/2 + Q(1, 7) <= 1
+    assert Q(9, 8) + 4/(Q(24, 17)-1) < 11 and Q(24, 17)**2 < 2
+    assert 2*11*Q(9, 2) == 99 and 2*99 == 198
+    assert Q(3, 8)**2 > Q(1, 8) and 8*(Q(8, 7)+Q(8, 5)) < 23
+    assert 23+Q(1, 64) < 24 and 4*8*24 < (60-8-24)**2
+    assert 4*5*60 < 35**2
+    assert 10+2*(35+3)+99+Q(1, 2)+Q(5, 2)*99+5*60 == 733
+    assert 198 < (748-733)**2 and 748 == 2*374
+    assert Q(1, 4)**2/4 == Q(1, 64) and 2**9 == 512
+    assert 4*(10+1) == 44 and 10*8+1 == 9**2
+
+    # In the distributional header hybrid only the unopened bit changes.
+    for ell in range(1, 9):
+        keys = range(1 << ell)
+        slots = set(product(range(ell), (0, 1)))
+        for k in keys:
+            assert sorted(order ^ k for order in keys) == list(keys)
+            for opened in keys:
+                order = k ^ opened
+                selected = {(i, (opened >> i) & 1) for i in range(ell)}
+                header = {(i, j): (k >> i) & 1 for i, j in slots}
+                assert (len(slots), len(header), len(selected)) == (2*ell, 2*ell, ell)
+                for pos in range(ell):
+                    branch = (pos, 1 ^ ((opened >> pos) & 1))
+                    assert branch not in selected
+                    header[branch] ^= 1
+                assert all(header[i, j] == (j ^ ((order >> i) & 1)) for i, j in slots)
+                assert all(header[i, j] == (k >> i) & 1 for i, j in selected)
+        # Finite examples of the triangle and union bounds, including zero loss.
+        for e in (0, 1, 3):
+            eps, eta, delta = Q(1, 8), Q(e, 64), Q(e, 32)
+            steps = [(-1)**i * eta for i in range(ell)]
+            assert Q(1, 2)+eps+abs(sum(steps)) <= Q(1, 2)+eps+ell*eta
+            assert 1-(1-delta)**ell <= ell*delta
+    print("Field, prefix, terminal, comparison and header arithmetic passed.")
+
+
+def check_two_coefficients():
+    """Integer 2-by-2 rows test both coefficients before the excess bound."""
+    eye = (1, 0, 0, 1)
+    rows = [(1, 0, 0, 0), (0, 0, 1, 0), (1, 0, 1, 0), (0, 1, 0, -1)]
+    states = [(1, 0, 0, 0), (2, 1, 1, 1), (1, -1, -1, 2)]
+    # X_i = rows[i]/sqrt(3), with all later rows zero. Work before scaling.
+    L = add(*(mul(x, adj(x)) for x in rows))
+    V = add(*(mul(adj(x), x) for x in rows))
+    assert L == scale(3, eye) and V == (4, 0, 0, 2)
+    assert all(psd(r) for r in states)
+    checks = 0
+    for h, m, b in [(1, 1, 0), (2, 1, 1), (2, 2, 2), (3, 2, 2), (3, 3, 3)]:
+        n, R0, beta = 2*h, 1 << (m-1), Q(3, 1 << b)
+        N = 1 << n
+        labels = [curve_frame(h, m, t, w) for t, w in product(range(1 << b), range(1 << h))]
+        for odd in (False, True):
+            # Difference one. The mask removes all terms with unequal words.
+            counts = Counter(lab[a] for lab in labels for a in range(1, 1 << m)
+                             if (a & 1) == odd)
+            j = R0 if odd else R0-1
+            assert sum(counts.values()) == j*len(labels)
+            c0, c1 = Q(j, N), j*beta
+            for kappa in (1, Q(4, 3), 3, 1 << (2*h-b)):
+                if odd:
+                    assert c0+c1 == R0*(beta+Q(1, N))
+                else:
+                    eta2 = c1+kappa*c0
+                    assert R0*eta2 == R0*(R0-1)*(beta+Q(kappa, N))
+                    if eta2:
+                        # u^2=R0*eta^2/4, so the two costs are equal.
+                        u2 = R0*eta2/4
+                        assert u2 + R0*eta2/2 + (R0*eta2)**2/(16*u2) == R0*eta2
+                    else:
+                        assert m == 1 and not counts
+            # Compute X D_z X^* without its global i-phase. The phase
+            # squares to (-1)^(x.z), even with the Pauli transposed.
+            mats = []
+            for label, mass in counts.items():
+                x, z = label & (N-1), label >> n
+                y = add(*(scale(frame_sign(i & z), mul(rows[i ^ x], adj(row)))
+                          for i, row in enumerate(rows) if (i ^ x) < len(rows)))
+                sign = frame_sign(x & z)
+                assert adj(y) == scale(sign, y)
+                mats.append((mass*sign, y))
+            bounds = []
+            for r in states:
+                partial = add(*(mul(adj(x), r, x) for x in rows))
+                full = tr(mul(r, L, r, L))
+                assert sq(partial) <= 12*sq(r) and full <= 9*sq(r)
+                bounds.append(c0*sq(partial)+c1*full)
+            for i, r in enumerate(states):
+                for k, t in enumerate(states):
+                    val = Q(sum(w*tr(mul(r, y, t, y)) for w, y in mats), len(labels))
+                    assert val >= 0 and val**2 <= 4*bounds[i]*bounds[k]
+                    if i == k:
+                        assert val <= bounds[i] <= (12*c0+9*c1)*sq(r)
+                    checks += 1
+    print("Two-coefficient positive-input tests:", checks, "ordered cases including F=0.")
+
+
+def check_manuscript_bounds():
+    """Guard the printed constants separately from the arithmetic above."""
+    from pathlib import Path
+
+    source = Path(__file__).with_name("main.tex")
+    if not source.exists():
+        print("Printed bounds: SKIPPED (no companion main.tex)")
+        return
+    tex = source.read_text(encoding="utf-8")
+    # Each tuple is checked in its own equation, so a second occurrence in
+    # a summary table cannot hide a change to the statement or estimate.
+    displays = {
+        "jointbound": (r"\min\{1,\ a+4\sqrt{a\beta}\}",),
+        "jointscale": (r"\delta=\sqrt{a\beta}", r"u=\sqrt{a/\beta}", r"a/u=\beta u=\delta"),
+        "jointorders": (r"\preceq4u^2 V", r"\preceq u V"),
+        "jointthird": (r"[\beta u+\beta^2(4u^2+u)]V",),
+        "jointloss": (r"\tfrac{\delta}{4}(1+4\delta+\beta)P^2",),
+        "jointopposite": (r"\tfrac14\beta P^2",),
+        "jointother": (r"\tfrac{\delta}{4}(1+4\delta+\beta)Q^2", r"\tfrac14\beta Q^2"),
+        "jointsquares": (r"-[x+f]_{D_p}-[y+e]_{D_q}-[e+f]_{BC}",),
+        "jointcommon": (r"2ah^2+(a/u)(P^2+Q^2)",),
+        "jointlinear": (r"\le3\delta h(P+Q)",),
+        "high": (r"w[1+\logp(n/w)]^3", r"\min\{\tfrac12,1000\,2^{-s/2}\}"),
+        "lower": (r"\frac{\sqrt2}{12}\,2^{-s/2}", r"\frac{M}{512\eps^2}", r"\eps\le1/32"),
+        "bits": (r"\ell\ge n-9-2\log_2 C_0",),
+        "main": (r"\ell=2n-1", r"\frac{\sqrt{1+6/r}}4", r"374\sqrt{2/r}"),
+        "finite": (r"\ell=2n-a+j", r"374\sqrt{\kappa/r}", r"1& b=0", r"\min\{2^b,\lceil m'/b\rceil\}& b>0"),
+        "rate": (r"2-1/d_\alpha", r"2^{-s/2}"),
+        "curve": (r"\ell=h+b+m", r"3\cdot 2^{-(b-2m)/4}"),
+        "exactkey": (r"\ell=n", r"3\cdot 2^{-(\lceil n/2\rceil-3m)/4}"),
+        "examples": (r"n=8m,\quad s=7m", r"3\cdot 2^{-n/32}", r"n=10m,\quad s=9m", r"\ell=9m=9n/10", r"3\cdot 2^{-m/4}"),
+        "packed": (r"2\cdot 2^{-(\ell-n-2m)/3}",),
+        "residual": (r"EE'+2(E^2+(E')^2)",),
+        "count": (r"\ell=n-d_*+8f+\sum_{\text{steps}}4vL^2",),
+        "measure": (r"\delta=2^{-v/2}",),
+        "forms": (r"12v(g-1)+T\le13T\le d/4",),
+        "bias": (r"A/D+2\beta",),
+        "history": (r"E_0=g\,2^v\sqrt{2^{1-d/2}+2L2^{-4v}}",),
+        "testone": (r"\le 2\delta",),
+        "regular": (r"\le 2^v I", r"+2^{-v}\|z\|^2"),
+        "allowance": (r"\le2\delta",),
+        "repair": (r"2\delta \bn_+(p)", r"5\delta \bn_+(p)^2", r"2\delta \cn_+(q)", r"5\delta \cn_+(q)^2"),
+        "tests": (r"2\delta \bn_+(p)^2", r"2\delta \cn_+(q)^2", r"10\delta \bn_+(p)\cn_+(q)"),
+        "carry": (r"h^2+32n\delta", r"\le5\theta"),
+        "signed": (r"\le100\theta",),
+        "drift": (r"\E\Delta^2\le 300\theta",),
+        "localcov": (r"\le 2\beta\sum_{ab}",),
+        "rowvar": (r"\le 2\beta u I", r"\E_*D_j^2\le\beta u I"),
+        "triangles": (r"4\big[\beta u+\beta^2(4u^2+u)\big] V",),
+        "oppositepaired": (r"\sqrt2\,\lambda", r"\sqrt{2\lambda}\,\Delta"),
+        "pairedres": (r"\lambda+4\lambda^2+\lambda^3", r"\le6\lambda"),
+        "finalcost": (r"h^2+5\lambda", r"\le 3", r"\le24\lambda", r"\le5\lambda"),
+        "criterion": (r"\win-\tfrac12\le374\lambda",),
+        "rigid": (r"\mu^{-1}\ge1+\frac{N^2}{2r\beta_A}",),
+        "obstruction": (r"\frac{N^{3/2}}{160 C^2}", r"\frac{NM}{64 C}"),
+        "quarter": (r"\ip q{FBCp}=\tfrac14", r"\ip q{(BC-I)p}=-\tfrac14", r"\ip q{P(BC-I)p}=0"),
+        "framecombine": (r"\tfrac12(a_{\rm d}+a_{\rm o}+\delta_\kappa)", r"\frac1{4\kappa}"),
+        "frametarget": (r"\sqrt{R_0(\beta+1/N)}", r"\sqrt2\,a_{\rm d}", r"[R_0(R_0-1)(\beta+\kappa/N)]^{1/4}"),
+        "framecost": (r"u+\frac{R_0\eta^2}{4u}",),
+        "frameestimate": (r"\frac{1+\sqrt2}{2}", r"\frac12\big[R_0(R_0-1)(\beta+\kappa/N)\big]^{1/4}", r"\frac1{4\kappa}"),
+        "packedbound": (r"\sqrt{\gamma_{\rm p}}+\tfrac12\sqrt{R_0\gamma_{\rm p}\kappa}", r"\frac1{4\kappa}"),
+        "curveglobal": (r"374\sqrt{3/2}\cdot 2^{-(b-m)/2}",),
+        "packedglobal": (r"374\cdot 2^{-(\ell-n-m)/2}",),
+        "twoorders": (r"T_H\preceq c_0 N\Pi+c_1\id", r"c_0,c_1\ge0"),
+        "moment": (r"\le\mathcal L_c(B)^2", r"\le2\mathcal L_c(B)\mathcal L_c(C)"),
+        "weighted": (r"c_1 L^2+c_0\sum_i X_i V_X X_i^*",),
+        "excess": (r"\frac{\eta^2}{4u}I",),
+        "tail": (r"\le99\lambda\norm p^2", r"\le24\lambda"),
+        "budget": (r"\le(9/2)\norm p^2", r"\le\sqrt\lambda/2"),
+        "allowances": (r"\le2^{-h}I+\Delta_{i,h}", r"\le2^h d_i^2 I/4"),
+        "back": (r"2^{-2h}\Delta_{i,h}", r"2^{3(j-i)}H_j"),
+        "mainrow": (r"\E Z\le2\lambda I",),
+        "rowcost": (r"2h^2+\lambda(1-2h^2)\le1", r"a_1^2+b_1^2\le99\lambda", r"\le2\lambda I"),
+        "meansq": (r"(\sqrt8+\sqrt{24})^2\lambda<60\lambda",),
+        "sumjoint": (r"\tfrac12+\tfrac52\cdot99",),
+        "sharp": (r"\frac{\sqrt{1+3/r}}4,\frac5{2\sqrt r}",),
+        "third": (r"[\beta u+\beta^2(4u^2+u)] V_X",),
+        "list": (r"\sqrt{10/L+1/r}",),
+    }
+    for name, terms in displays.items():
+        marker = r"\label{eq:" + name + "}"
+        check(tex.count(marker) == 1, marker)
+        body = tex.split(marker, 1)[1].split(r"\end{equation}", 1)[0]
+        for term in terms:
+            check(term in body, marker + " missing " + term)
+    other = (
+        r"\pstr\le 2^{-m}(1+2^{-\lambda})", r"\pind\le\tfrac12+2^{-\lambda-(m+1)/2}",
+        r"\gamma\le5/4+1/8+1/256<\sqrt2", r"p_{\rm joint}-a\le2\sqrt2\,\delta",
+        r"s=m+2\lambda+4", r"9m+7s-6=16m+14\lambda+22", r"m+s=2m+2\lambda+4",
+        r"\eps\le1000\,2^{-\lfloor\delta n\rfloor/2}", r"\eps\le1/\sqrt{2r}",
+        r"n+2m<\ell\le 2n", r"n+m\le\ell\le2n", r"d\ge128v", r"\tau=\lfloor d/128\rfloor",
+        r"127v", r"32w\le v<64w", r"v=8192", r"1\,415", r"d_*=1\,040\,556", r"\ell=82\,337\,210\,196<1.2n",
+        r"E_0+2E_0\le3n\sqrt{2+2(n+1)}\,2^{-v}\le\delta", r"1000\theta\le2^{-s}",
+        r"64n\delta+200\theta\le300\theta", r"400\theta+16\sqrt2\,\lambda\le25\lambda",
+        r"[25+1+5+24+2(78+7+48)]\lambda=321\lambda", r"642\lambda+100\theta",
+        r"\frac{25(1-\sqrt3/4)^2}{4096}", r"347^2>3\cdot200^2",
+        r"\mathcal L\le4\eps/(1-\sqrt3/4)", r"\frac54\sqrt{\frac M{16K}}",
+        r"\beta_A\le2/r", r"K\ge N^{3/2}/(40C^2)", r"a(P^2+Q^2)+2ah^2=a",
+        r"c_0=j_L/N,\ c_1=j_L\beta", r"\eta^2=j_F(\beta+\kappa/N)", r"u=\sqrt{R_0}\eta/2",
+        r"R_0\gamma_{\rm p}=2^{-g-1}", r"\tfrac74(R_0\gamma_{\rm p})^{1/3}",
+        r"\tfrac12(1+81/256)+\tfrac17", r"9/8+4/(\sqrt2-1)<11", r"\sum_i M_iM_i^*\le11I",
+        r"\lambda/64", r"<23\lambda", r"(733+\sqrt{198})\lambda<748\lambda",
+        r"r+3\le35<100", r"2\sqrt2\sqrt{1/(2r)}=2/\sqrt r\le5/(2\sqrt r)",
+        r"6n-s,5n-s,2n+m+2d", r"3n+2d-s=2n+m+2d=3m+4s=7m+8\lambda+16",
+        r"2\sqrt{10/L+1/r}", r"4(10/L+1/r)I-D^2", r"\eps\le\sqrt{11/r}", r"t\ge N/2",
+        r"44I/r-D^2", r"2^{N/2}", r"\lceil\log_2(11/\eps^2)\rceil", r"t\ge2^{m+u-1}",
+        r"\(2\ell\) published base keys", r"\(2\ell\) header ciphertexts", r"\(\ell\) indexed secret keys",
+        r"178\,808", r"2^{19}", "442 cubic", "3,552 packed", "397 and 3,424", "697,845 nonconstant",
+        "212 mask", "324 common words", "1,452 scalar score", r"23/32,47/64", r"\(3/8\)",
+        r"\eps\le9/\sqrt r", r"t\ge\max\{2,N/16\}", r"1/2+\eps+\ell\eta", r"\ell\delta",
+    )
+    for term in other:
+        check(term in tex, "Missing formula " + term)
+    print("Printed bounds:", len(displays), "labeled equations and", len(other), "additional formulas checked.")
+
 
 
 def main():
@@ -5640,6 +5948,9 @@ def main():
         fibers(m, s)
     print("Cubic and packed Pauli frames")
     check_shared_frames()
+    check_coupled_bounds()
+    check_two_coefficients()
+    check_manuscript_bounds()
     print("Exact suite: PASS")
     print("Shared-frame receiver examples (floating point): PASS")
     print(
