@@ -1,5 +1,5 @@
 cff-version: "1.2.0"
-message: "Please cite Qian Peng and Peiwei Wu for the manuscript and companion software, version 2.2.0. Qian Peng is the corresponding author. The DOI identifies the Zenodo series."
+message: "Please cite Qian Peng and Peiwei Wu for the manuscript and companion software, version 2.2.1. Qian Peng is the corresponding author. The DOI identifies the Zenodo series."
 type: software
 title: "Linear-Key Information-Theoretic Unclonable Encryption for Commuting Operators"
 abstract: "The companion program checks finite instances of the single-ciphertext constructions, including key counts, Pauli spectra and Clifford circuit signs. The manuscript gives the general commuting-operator proofs."
@@ -11,7 +11,8 @@ authors:
   - family-names: "Wu"
     given-names: "Peiwei"
     orcid: "https://orcid.org/0009-0008-3096-1669"
-version: "2.2.0"
+version: "2.2.1"
+doi: "10.5281/zenodo.25827140"
 date-released: "2026-12-31"
 identifiers:
   - type: doi

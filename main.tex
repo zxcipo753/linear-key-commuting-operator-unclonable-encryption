@@ -4409,8 +4409,45 @@ inequalities using the measured row errors. It neither
 optimizes over receiver strategies nor certifies the infinite-dimensional
 estimates, asymptotic claims or public-list existence.
 
+\section*{Formalization}
+
+Selected components of this manuscript are formalized in Lean~4.35.0
+and Mathlib (revision \texttt{56a00585\allowbreak 5ea17e0b\allowbreak 0958f73e\allowbreak c801ae14\allowbreak 0b0a1679})
+under the namespace \texttt{Unclonable} in the accompanying archive
+\texttt{linear-\allowbreak key-\allowbreak commuting-\allowbreak operator-\allowbreak unclonable-\allowbreak encryption-\allowbreak lean4-\allowbreak v221.tar.gz}.
+Among the twenty-seven numbered results, ten have standalone proofs
+(Lemmas~7, 8, 10, 11, 12, 15, 16, and~25 and Propositions~17 and~18),
+seven have selected components or intermediate reductions proved
+(Theorems~1, 2, 3, and~6, Lemmas~9 and~20, and Proposition~24), and
+ten remain outside the formalization (Corollary~1, Theorems~4 and~5,
+Lemmas~13, 14, 19, 21, 22, and~26, and Proposition~23), together with
+the unnumbered $374\lambda$ comparison principle.
+Two scope boundaries apply explicitly. First,
+\texttt{Pauli.\allowbreak packed\_scheme} proves only the finite lengths, exact
+recovery, mean ciphertext, and security bound of Theorem~6, without
+formalizing uniform polynomial-time synthesis or the $O(n^2)$ Clifford
+circuit gate count. Second, \texttt{Bias.\allowbreak Paulis.\allowbreak predual\_bound} uses
+an intrinsic unital $C^*$-space formulation, leaving the general
+noncommutative $L_2$ decomposition in Lemma~20 external. The file
+\texttt{SCOPE.md} inside the archive gives the statement-by-statement
+correspondence and remaining gaps; the separate finite checks in
+\texttt{verify.py} are run with assertions enabled via
+\texttt{python3 -I -B -W error verify.py}.
+
+Because the archive extracts files directly into the target directory,
+unpack it into a fresh subdirectory before checking the checksums and
+the stored proof audit:
+\begin{quote}\scriptsize\ttfamily
+mkdir -p lean4 \&\& \textbackslash\\
+\hspace*{1em}tar -xzf linear-key-commuting-operator-unclonable-encryption-lean4-v221.tar.gz -C lean4 \&\& \textbackslash\\
+\hspace*{1em}(cd lean4 \&\& shasum -a 256 -c SHA256SUMS \&\& \textbackslash\\
+\hspace*{1.5em}python3 -W error -IB audit.py \&\& python3 -W error -IBO audit.py)
+\end{quote}
+Running \texttt{bash replay.sh} on a Lean~4.35.0 host reproduces both
+independent kernel and Nanoda checks from source.
+
 \section*{Author contributions and use of AI}
-Qian Peng and Peiwei Wu conceived the research program, shaped the framework and proof strategy, and take responsibility for the content of the paper. An AI assistant (Antigravity) contributed to proof exploration, verification scripting, and manuscript drafting.
+Qian Peng and Peiwei Wu conceived the research program, formulated the algorithmic framework and proof strategy, reviewed and revised the manuscript and the Lean 4 formalization scope, and take responsibility for the content of the paper. AI assistants (Antigravity and Codex) contributed to proof exploration, Lean 4 formalization, verification scripting, and manuscript drafting.
 
 \begin{thebibliography}{99}
 \small\raggedright

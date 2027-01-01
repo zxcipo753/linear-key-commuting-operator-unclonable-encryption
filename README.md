@@ -1,6 +1,6 @@
 # Linear-Key Information-Theoretic Unclonable Encryption for Commuting Operators
 
-**Qian Peng and Peiwei Wu** · 2.2.0 · 2026-12-31  
+**Qian Peng and Peiwei Wu** · 2.2.1 · 2026-12-31  
 [Correspondence with Qian Peng](mailto:qianpeng@student.unimelb.edu.au) · [Zenodo series DOI](https://doi.org/10.5281/zenodo.25827140) · [Paper](main.pdf) · [LaTeX](main.tex) · [Verification](verify.py) · [Citation](CITATION.cff)
 
 ## How short can the key be?
@@ -66,6 +66,18 @@ Theorem 4 takes $d=\lceil n/s\rceil$, $a=\lceil n/d\rceil$, $j=da-n$ and $b=s-a$
 **Two commuting receivers.** Can $\ell\le n$ attain the optimal scale $\Theta(2^{-(n-m)/2})$ at every fixed rate $0<\alpha<1$? Section 15 also asks about an absolute prefactor as rates tend to $1/2$ or to $1$ with $s\to\infty$, and a uniform $n+O(s)$ key budget at that scale.
 
 **Scope.** All unconditional commuting-operator results concern one fresh key and one ciphertext. Appendix F gives a computational public-key application for a single ciphertext under post-quantum IND-CPA security. At setup the recipient publishes two base public keys per bit of the payload key and retains one hidden indexed secret key per position. Both receivers learn the retained list after the split. Repeated encryption under one key, multiple copies and batches of challenges are separate experiments.
+
+## Lean 4 formalization
+
+The accompanying release archive `linear-key-commuting-operator-unclonable-encryption-lean4-v221.tar.gz` formalizes selected components of the manuscript under the namespace `Unclonable`, using Lean 4.35.0 and Mathlib (`56a005855ea17e0b0958f73ec801ae140b0a1679`). Among the twenty-seven numbered results, ten have standalone proofs (Lemmas 7, 8, 10–12, 15, 16, and 25 and Propositions 17 and 18), seven have selected components or intermediate reductions proved (Theorems 1–3 and 6, Lemmas 9 and 20, and Proposition 24), and ten remain outside the formalization (Corollary 1, Theorems 4–5, Lemmas 13, 14, 19, 21, 22, and 26, and Proposition 23), together with the unnumbered $374\lambda$ comparison principle. In particular, `Pauli.packed_scheme` establishes the finite lengths, exact recovery, mean ciphertext, and advantage bound of Theorem 6 without formalizing uniform polynomial-time synthesis or $O(n^2)$ Clifford gate counts, and `Bias.Paulis.predual_bound` uses an intrinsic unital $C^*$-space formulation while leaving the general noncommutative $L_2$ decomposition in Lemma 20 external. See `SCOPE.md` inside the archive for the statement-by-statement mapping.
+
+Because the archive unpacks directly into the current directory, extract it into a fresh subdirectory before checking its checksums and stored proof audit:
+
+~~~sh
+mkdir -p lean4 && tar -xzf linear-key-commuting-operator-unclonable-encryption-lean4-v221.tar.gz -C lean4 && (cd lean4 && shasum -a 256 -c SHA256SUMS && python3 -W error -IB audit.py && python3 -W error -IBO audit.py)
+~~~
+
+Running `bash replay.sh` on a Lean 4.35.0 host reproduces both independent kernel and Nanoda checks from source.
 
 ## Reproduction
 
